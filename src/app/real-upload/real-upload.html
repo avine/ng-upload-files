@@ -1,0 +1,40 @@
+<h2>Real upload</h2>
+
+<p>
+  Files are posted to <code>{{ apiUrl }}</code>. Start the server with
+  <code>node tools/upload-server.mjs</code>. A file whose name contains <code>fail</code> gets a
+  server error.
+</p>
+
+<form [formRoot]="uploadForm">
+  <dc-file-upload
+    label="Attachments"
+    [fileStatusMap]="statusMap()"
+    [formField]="uploadForm.files"
+  />
+
+  <button
+    matButton="filled"
+    type="submit"
+    style="margin-top: 1.5rem"
+    [disabled]="uploadForm().submitting()"
+  >
+    Upload
+  </button>
+</form>
+
+<h3 style="margin-top: 1.5rem">Files on the server</h3>
+@if (serverFiles.error()) {
+  <p role="alert">
+    Server unreachable: start it with <code>node tools/upload-server.mjs</code>, then
+    <button matButton type="button" (click)="serverFiles.reload()">retry</button>
+  </p>
+} @else if (serverFiles.value().length) {
+  <dc-tile-container noBackground gap="0.5" itemWidth="20">
+    @for (file of serverFiles.value(); track $index) {
+      <dc-file-upload-item [file]="file" [status]="{ state: 'done' }" />
+    }
+  </dc-tile-container>
+} @else {
+  <p>No file on the server yet.</p>
+}

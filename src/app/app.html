@@ -1,3 +1,15 @@
 <div style="max-width: 600px; margin: 3rem auto; padding: 1rem">
+  <nav aria-label="Demos" style="display: flex; gap: 1rem; margin-bottom: 1.5rem">
+    <a
+      routerLink="/"
+      ariaCurrentWhenActive="page"
+      [routerLinkActiveOptions]="{ exact: true }"
+      routerLinkActive
+    >
+      Simulated upload
+    </a>
+    <a routerLink="/real-upload" ariaCurrentWhenActive="page" routerLinkActive>Real upload</a>
+  </nav>
+
   <router-outlet />
 </div>
