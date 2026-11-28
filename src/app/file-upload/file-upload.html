@@ -1,0 +1,34 @@
+<form (submit)="$event.preventDefault(); upload()">
+  <dc-file-upload
+    [label]="state.label()"
+    [multiple]="state.multiple()"
+    [accept]="state.accept()"
+    [maxFileSize]="state.maxFileSize()"
+    [fileStatus]="status()"
+    [formField]="demoForm.files"
+  />
+
+  <button mat-flat-button type="submit" style="margin-top: 1.5rem" [disabled]="uploading()">
+    Upload
+  </button>
+</form>
+
+<h3 style="margin-top: 1.5rem">Uploaded files</h3>
+@if (uploadedFiles().length) {
+  <dc-tile-container noBackground gap="0.5" itemWidth="20">
+    @for (file of uploadedFiles(); track $index) {
+      <dc-file-upload-item [file]="file" [status]="{ done: true }" />
+    }
+  </dc-tile-container>
+} @else {
+  <p>No file uploaded yet.</p>
+}
+
+<pre
+  class="ds-sys-pretty"
+  style="margin-top: 1.5rem"
+><code>Form value: {{ fileNames() | json }}</code></pre>
+
+<hr />
+
+<dc-demo-state-form [state]="state" />

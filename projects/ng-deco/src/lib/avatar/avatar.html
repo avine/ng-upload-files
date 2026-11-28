@@ -1,0 +1,7 @@
+@if (!photoUrl()) {
+  @if (name(); as initials) {
+    <span class="dc-avatar__initials">{{ initials }}</span>
+  } @else {
+    <mat-icon class="dc-avatar__icon">{{ icon() }}</mat-icon>
+  }
+}

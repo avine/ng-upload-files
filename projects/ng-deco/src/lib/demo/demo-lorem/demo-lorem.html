@@ -1,0 +1,9 @@
+@for (lorem of lorems(); track $index) {
+  @if (noTag()) {
+    {{ lorem }}
+  } @else {
+    <p class="dc-demo-lorem__p" [class.dc-demo-lorem__p--no-margin]="$last && noLastMargin()">
+      {{ lorem }}
+    </p>
+  }
+}

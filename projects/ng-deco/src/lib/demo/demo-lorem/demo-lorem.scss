@@ -1,0 +1,11 @@
+.dc-demo-lorem {
+  display: contents;
+
+  &__p {
+    margin: 0 0 1.5rem 0;
+  }
+
+  &__p--no-margin {
+    margin-bottom: 0 !important;
+  }
+}

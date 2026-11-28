@@ -1,0 +1,18 @@
+.dc-demo-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  // Same as the padding-bottom of `.dc-panel__header`.
+  // Allowing its use in a panel like this:
+  //
+  //  <div dcPanel>
+  //    <dc-demo-title dcPanelHeader> Home </dc-demo-title>
+  //  </div>
+  //
+  padding-bottom: var(--dc-layout-gutter-inner);
+
+  mat-icon {
+    flex-shrink: 0;
+  }
+}

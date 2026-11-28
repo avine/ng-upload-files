@@ -1,0 +1,13 @@
+@use './tile-variables' as tile;
+
+.dc-tile-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--dc-tile-group-gap, tile.$group-gap);
+
+  &__heading {
+    margin: 0;
+    padding-left: var(--dc-tile-group-heading-indent, tile.$group-heading-indent);
+    color: var(--mat-sys-secondary);
+  }
+}

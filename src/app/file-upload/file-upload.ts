@@ -1,0 +1,148 @@
+import { JsonPipe } from '@angular/common';
+import { Component, signal, ViewEncapsulation } from '@angular/core';
+import {
+  disabled,
+  form,
+  FormField,
+  maxLength,
+  minLength,
+  readonly,
+  required,
+} from '@angular/forms/signals';
+import { MatButton } from '@angular/material/button';
+import { DcDemoModule, dcDemoProp } from 'ng-deco';
+import {
+  DcFileUpload,
+  DcFileUploadItem,
+  type DcFileUploadStatus,
+  type DcFileUploadStatusMap,
+  dcValidateFileUpload,
+} from 'ng-deco';
+import { DcTileModule } from 'ng-deco';
+
+@Component({
+  selector: 'app-file-upload',
+  imports: [
+    FormField,
+    MatButton,
+    DcDemoModule,
+    DcFileUpload,
+    DcFileUploadItem,
+    DcTileModule,
+    JsonPipe,
+  ],
+  templateUrl: './file-upload.html',
+  encapsulation: ViewEncapsulation.None,
+})
+export default class FileUpload {
+  state = {
+    label: dcDemoProp([undefined, 'Attachments', 'Documents']),
+    accept: dcDemoProp([
+      '',
+      'image/*,.pdf',
+      'image/jpeg,image/png,image/gif',
+      'application/pdf',
+      '.doc,.docx,.xls,.xlsx',
+    ]),
+    multiple: dcDemoProp([false, true]),
+    maxFileSize: dcDemoProp([undefined, 5_000, 500_000, 10_000_000, 500_000_000, 1_000_000_000]),
+    maxFiles: dcDemoProp([undefined, 0, 1, 2, 3]),
+    disabled: dcDemoProp([false, true]),
+    readonly: dcDemoProp([false, true]),
+    simulateErrors: dcDemoProp([false, true]),
+    // false = fetch backend behaviour: indeterminate bar, no percentage.
+    knownProgress: dcDemoProp([false, true]),
+  };
+
+  status = signal<DcFileUploadStatusMap>(new Map());
+
+  uploading = signal(false);
+
+  /** Files already on the server: in a real app, the list returned by the API. */
+  uploadedFiles = signal<{ name: string; size: number }[]>([]);
+
+  model = signal<{ files: File[] }>({ files: [] });
+
+  demoForm = form(this.model, (path) => {
+    // required() doesn't treat [] as empty in Signal Forms: minLength(1) carries the error.
+    required(path.files);
+    minLength(path.files, 1, { message: 'Add at least one file' });
+    // maxFiles, disabled and readonly come from the schema: the component reads them from the field.
+    maxLength(path.files, () => this.state.maxFiles());
+    // Keeps the form in line with the component when accept or maxFileSize change.
+    dcValidateFileUpload(path.files, {
+      accept: () => this.state.accept(),
+      maxFileSize: () => this.state.maxFileSize(),
+      message: 'Some files no longer match the accepted formats or size',
+    });
+    disabled(path.files, () => this.state.disabled());
+    // The field is locked while uploading: files and statuses stay visible, actions are hidden.
+    readonly(path.files, () => this.state.readonly() || this.uploading());
+  });
+
+  protected fileNames() {
+    return this.model().files.map((file) => file.name);
+  }
+
+  /**
+   * Fake upload. In a real app, use HttpClient with `reportUploadProgress: true` and
+   * `observe: 'events'`, with `provideHttpClient(withXhr())`: the default fetch backend
+   * can't report upload progress.
+   */
+  protected upload(): void {
+    const files = this.model().files;
+    if (!files.length || this.uploading()) {
+      return;
+    }
+    this.uploading.set(true);
+    let pending = files.length;
+
+    files.forEach((file, index) => {
+      let progress = 0;
+      const timer = setInterval(() => {
+        progress = Math.min(100, progress + 10 + Math.random() * 20);
+        const failed = this.state.simulateErrors() && index === 0 && progress > 50;
+        const next: DcFileUploadStatus = failed
+          ? { error: 'Upload failed (simulated)' }
+          : progress === 100
+            ? { done: true }
+            : this.state.knownProgress()
+              ? { progress }
+              : { uploading: true };
+
+        this.status.update((map) => new Map(map).set(file, next));
+
+        if (failed || progress === 100) {
+          clearInterval(timer);
+          if (--pending === 0) {
+            // Leave the success state visible for a moment before moving the files.
+            setTimeout(() => this.completeUpload(), 800);
+          }
+        }
+      }, 300);
+    });
+  }
+
+  /**
+   * Recommended flow: uploaded files leave the field for the app's own list, failed files stay
+   * in the field for a retry, and the field is reset so it is neither touched nor invalid.
+   */
+  private completeUpload(): void {
+    const status = this.status();
+    const files = this.model().files;
+    const uploaded = files.filter((file) => status.get(file)?.done && !status.get(file)?.error);
+    const failed = files.filter((file) => !uploaded.includes(file));
+
+    this.uploadedFiles.update((list) => [
+      ...list,
+      ...uploaded.map(({ name, size }) => ({ name, size })),
+    ]);
+    this.status.set(new Map(failed.map((file) => [file, status.get(file)!])));
+    if (failed.length) {
+      this.model.update((model) => ({ ...model, files: failed }));
+    } else {
+      this.demoForm.files().reset([]);
+    }
+    this.uploading.set(false);
+  }
+}

@@ -1,0 +1,118 @@
+@if (label()) {
+  <div
+    class="dc-file-upload__label"
+    [class.dc-file-upload__label--required]="required()"
+    [id]="labelId"
+  >
+    {{ label() }}
+  </div>
+}
+
+<div
+  #zone
+  class="dc-file-upload__zone"
+  role="group"
+  tabindex="-1"
+  dcFileDrop
+  [attr.aria-labelledby]="label() ? labelId : null"
+  [attr.aria-describedby]="describedBy()"
+  [dcFileDropDisabled]="!canAddFiles()"
+  (dcFileDropReceived)="addFiles($event)"
+>
+  <input
+    #fileInput
+    class="cdk-visually-hidden"
+    type="file"
+    tabindex="-1"
+    aria-hidden="true"
+    [attr.accept]="accept() || null"
+    [multiple]="multiple()"
+    [disabled]="!canAddFiles()"
+    (cancel)="onPickerCancel()"
+    (change)="onInputChange($event)"
+  />
+
+  <dc-avatar
+    class="dc-file-upload__avatar"
+    [icon]="fileDrop()?.dragging() ? 'download' : 'cloud_upload'"
+  />
+
+  <div class="dc-file-upload__info">
+    @if (readonly()) {
+      <div class="dc-file-upload__selection-hint">
+        {{ intl().filesSelectedHint(value().length) }}
+      </div>
+    } @else if (!maxFilesReached()) {
+      <div class="dc-file-upload__main-hint dc-file-upload__main-hint--desktop">
+        {{ fileDrop()?.dragging() ? intl().dropActiveHint : intl().dropHint }}
+      </div>
+      <div class="dc-file-upload__main-hint dc-file-upload__main-hint--mobile">
+        {{ intl().filesSelectionHint }}
+      </div>
+    }
+
+    <div class="dc-file-upload__constraint-hint" [id]="hintId">
+      @for (hint of constraintHints(); track hint) {
+        <span>{{ hint }}</span>
+
+        @if (!$last) {
+          <span class="dc-file-upload__sep" aria-hidden="true">•</span>
+        }
+      }
+    </div>
+  </div>
+
+  @if (!readonly()) {
+    <button
+      type="button"
+      matButton="outlined"
+      [attr.aria-invalid]="showErrors() || null"
+      [disabled]="!canAddFiles()"
+      (click)="showPicker()"
+    >
+      <mat-icon>folder_open</mat-icon>
+      {{ intl().browse }}
+    </button>
+  }
+</div>
+
+@if (value().length || rejections().length) {
+  <dc-tile-container
+    class="dc-file-upload__files"
+    noBackground
+    gap="0.5"
+    itemWidth="20"
+    [attr.aria-labelledby]="label() ? labelId : null"
+  >
+    @for (file of value(); track file) {
+      <dc-file-upload-item
+        [file]="file"
+        [status]="displayedStatusOf(file)"
+        [canRemove]="canRemove(file)"
+        (remove)="removeFile(file)"
+      />
+    }
+
+    @for (rejection of rejections(); track rejection) {
+      @let reason = currentRejectionReason(rejection);
+      <dc-file-upload-item
+        rejected
+        [file]="rejection.file"
+        [status]="reason ? { error: rejectionError(reason) } : undefined"
+        [hint]="reason ? undefined : intl().includable"
+        [canRemove]="interactive()"
+        [canInclude]="canIncludeRejection(rejection)"
+        (remove)="removeRejection(rejection)"
+        (include)="includeRejection(rejection)"
+      />
+    }
+  </dc-tile-container>
+}
+
+<div class="dc-file-upload__errors" aria-live="polite" [id]="errorId">
+  @if (showErrors()) {
+    @for (message of errorMessages(); track $index) {
+      <div>{{ message }}</div>
+    }
+  }
+</div>

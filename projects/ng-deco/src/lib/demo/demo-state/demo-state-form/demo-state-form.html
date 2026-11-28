@@ -1,0 +1,54 @@
+@for (prop of props(); track prop) {
+  @let demoState = state()[prop];
+
+  @if (demoState.config.withHeading) {
+    <div class="dc-demo-state-form__heading" [class.dc-demo-state-form__heading--first]="$first">
+      <span class="dc-demo-state-form__heading-content mat-font-label-md">
+        {{ demoState.config.withHeading }}
+      </span>
+    </div>
+  }
+
+  @if (demoState.values | ofTypeBoolean) {
+    <mat-slide-toggle [checked]="demoState()" (change)="demoState.next()">
+      {{ prop }}
+    </mat-slide-toggle>
+  } @else if (demoState.values.length) {
+    <mat-form-field
+      appearance="outline"
+      class="dc-demo-state-form__field"
+      subscriptSizing="dynamic"
+    >
+      <mat-label>{{ prop }}</mat-label>
+
+      <mat-select
+        canSelectNullableOptions
+        [value]="demoState()"
+        (valueChange)="demoState.set($event)"
+      >
+        @for (value of demoState.values; track $index) {
+          <mat-option [value]="value">
+            @if (value === undefined || value === null) {
+              <i>{{ value + '' }}</i>
+            } @else if (value === '') {
+              <i>empty string</i>
+            } @else {
+              <span class="dc-demo-state-form__value">{{ value | stateValue }}</span>
+            }
+          </mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+}
+
+<button
+  type="button"
+  class="dc-demo-state-form__link"
+  matButton="tonal"
+  matTooltip="Copy link to clipboard"
+  (click)="copyLinkToClipboard()"
+>
+  <mat-icon>link</mat-icon>
+  Demo state link
+</button>

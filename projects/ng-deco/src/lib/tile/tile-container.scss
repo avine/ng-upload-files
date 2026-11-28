@@ -1,0 +1,48 @@
+@use './tile-variables' as tile;
+
+.dc-tile-container {
+  display: grid;
+  gap: var(--dc-tile-container-gap, tile.$container-gap);
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(var(--dc-tile-container-item-width), 100%), 1fr)
+  );
+
+  --dc-tile-container-item-width: var(
+    --dc-tile-container-item-width-input,
+    var(--dc-tile-container-item-width-calc)
+  );
+
+  --dc-tile-container-item-width-calc: calc(
+    100% /
+      var(--dc-tile-container-column-count) - var(--dc-tile-container-gap, #{tile.$container-gap}) *
+      (var(--dc-tile-container-column-count) - 1) / var(--dc-tile-container-column-count)
+  );
+
+  --dc-tile-container-column-count: var(--dc-tile-container-column-count-xs);
+
+  @media (width >= 560px) {
+    --dc-tile-container-column-count: var(--dc-tile-container-column-count-sm);
+  }
+
+  @media (width >= 720px) {
+    --dc-tile-container-column-count: var(--dc-tile-container-column-count-md);
+  }
+
+  @media (width >= 1024px) {
+    --dc-tile-container-column-count: var(--dc-tile-container-column-count-lg);
+  }
+
+  &--limit-single-tile-width {
+    grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(var(--dc-tile-container-item-width), 100%), 0.5fr)
+    );
+  }
+
+  &--background {
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    background-color: var(--mat-sys-surface-container);
+  }
+}

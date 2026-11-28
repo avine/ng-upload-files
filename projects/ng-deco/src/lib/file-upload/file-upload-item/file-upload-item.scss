@@ -1,0 +1,58 @@
+.dc-file-upload-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+
+  padding: 0.375rem;
+  border-radius: 0.375rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+
+  font: var(--mat-sys-body-medium);
+
+  &__thumb {
+    align-self: stretch;
+    flex-shrink: 0;
+
+    display: flex;
+    align-items: center;
+
+    padding-inline: 0.375rem;
+    border-radius: 0.25rem;
+    background-color: var(--mat-sys-surface-container-lowest);
+    color: var(--dc-status-highlight);
+  }
+
+  &__info {
+    flex-grow: 1;
+    overflow: hidden;
+  }
+
+  &__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &__progress {
+    display: flex;
+    align-items: center;
+
+    height: 0.375rem;
+    --mat-progress-bar-track-height: 3px;
+    --mat-progress-bar-active-indicator-height: 3px;
+  }
+
+  &__meta {
+    color: var(--dc-status-forground);
+    font: var(--mat-sys-label-small);
+  }
+
+  &__sep {
+    padding-inline: 0.25rem;
+  }
+
+  &__action {
+    flex-shrink: 0;
+  }
+}

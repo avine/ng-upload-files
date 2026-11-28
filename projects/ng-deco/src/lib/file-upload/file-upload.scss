@@ -1,0 +1,128 @@
+.dc-file-upload {
+  display: block;
+
+  &__label {
+    padding-left: 0.75rem;
+
+    &--required::after {
+      content: '*';
+      position: relative;
+      top: -2px;
+    }
+  }
+
+  &__zone {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+
+    padding: 0.5rem;
+    border-radius: 0.375rem;
+    border: 2px dashed var(--mat-sys-outline);
+    background-color: var(--mat-sys-surface-container-low);
+    color: var(--mat-sys-on-surface);
+
+    font: var(--mat-sys-body-medium);
+
+    transition: all var(--dc-motion-fast);
+
+    // Focus target after a removal or an inclusion (`tabindex="-1"`): not activatable itself,
+    // so the indicator is shown for keyboard users only and stays distinct from a button's.
+    &:focus {
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--mat-sys-primary);
+      outline-offset: 2px;
+    }
+  }
+
+  &--dragging &__zone {
+    border-style: solid;
+    border-color: var(--mat-sys-primary);
+  }
+
+  &--invalid &__zone {
+    border-color: var(--mat-sys-error);
+  }
+
+  &--disabled &__zone {
+    opacity: 0.6;
+  }
+
+  &__avatar {
+    background-color: var(--mat-sys-primary-container);
+    color: var(--mat-sys-on-primary-container);
+    transition: background-color var(--dc-motion-fast);
+  }
+
+  &--dragging &__avatar {
+    background-color: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary);
+  }
+
+  &__info {
+    flex-grow: 1;
+    overflow: hidden;
+  }
+
+  &__selection-hint {
+    color: var(--mat-sys-on-surface);
+    font: var(--mat-sys-title-small);
+  }
+
+  &__main-hint {
+    color: var(--mat-sys-primary);
+    font: var(--mat-sys-title-small);
+
+    &--mobile {
+      display: none;
+    }
+    @media not ((hover: hover) and (pointer: fine)) {
+      &--desktop {
+        display: none;
+      }
+      &--mobile {
+        display: block;
+      }
+    }
+  }
+
+  &__constraint-hint {
+    color: var(--mat-sys-on-surface-variant);
+    font: var(--mat-sys-label-small);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  &__sep {
+    padding-inline: 0.25rem;
+  }
+
+  &__files {
+    margin-top: 0.5rem;
+  }
+
+  &__errors {
+    padding-top: 0.065rem;
+    padding-left: 0.75rem;
+    color: var(--mat-sys-error);
+    font: var(--mat-sys-body-small);
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  @media (width < 560px) {
+    &__zone {
+      padding-block: 0.75rem;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+  }
+}
