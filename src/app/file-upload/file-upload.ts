@@ -106,12 +106,12 @@ export default class FileUpload {
         progress = Math.min(100, progress + 10 + Math.random() * 20);
         const failed = this.state.simulateErrors() && index === 0 && progress > 50;
         const next: DcFileUploadStatus = failed
-          ? { error: 'Upload failed (simulated)' }
+          ? { state: 'error', message: 'Upload failed (simulated)' }
           : progress === 100
-            ? { done: true }
+            ? { state: 'done' }
             : this.state.knownProgress()
-              ? { progress }
-              : { uploading: true };
+              ? { state: 'uploading', progress }
+              : { state: 'uploading' };
 
         this.status.update((map) => new Map(map).set(file, next));
 
@@ -133,7 +133,7 @@ export default class FileUpload {
   private completeUpload(): void {
     const status = this.status();
     const files = this.model().files;
-    const uploaded = files.filter((file) => status.get(file)?.done && !status.get(file)?.error);
+    const uploaded = files.filter((file) => status.get(file)?.state === 'done');
     const failed = files.filter((file) => !uploaded.includes(file));
 
     this.uploadedFiles.update((list) => [

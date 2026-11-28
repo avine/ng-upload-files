@@ -2,19 +2,16 @@
 @let _file = file();
 
 <div class="dc-file-upload-item__thumb" aria-hidden="true">
-  <mat-icon>{{ rejected() ? 'block' : _status?.error ? 'error' : 'description' }}</mat-icon>
+  <mat-icon>
+    {{ rejected() ? 'block' : _status?.state === 'error' ? 'error' : 'description' }}
+  </mat-icon>
 </div>
 
 <div class="dc-file-upload-item__info">
   <div class="dc-file-upload-item__name">{{ _file.name }}</div>
 
   <div class="dc-file-upload-item__progress">
-    @if (
-      _status &&
-      !_status.done &&
-      !_status.error &&
-      (_status.progress !== undefined || _status.uploading)
-    ) {
+    @if (_status?.state === 'uploading') {
       <mat-progress-bar
         [mode]="_status.progress !== undefined ? 'determinate' : 'indeterminate'"
         [value]="_status.progress ?? 0"
@@ -24,16 +21,17 @@
   </div>
 
   <div class="dc-file-upload-item__meta">
-    @if (_status?.error; as error) {
-      <mat-icon dcIcon size="md">{{ rejected() ? 'close_small' : 'priority_high' }}</mat-icon>
-      {{ error }}
-    } @else if (_status?.done) {
-      <mat-icon dcIcon size="md">check</mat-icon>
-      {{ intl().uploaded }}
-    }
-
-    @if (_status?.error || _status?.done) {
-      <span class="dc-file-upload-item__sep" aria-hidden="true">•</span>
+    @switch (_status?.state) {
+      @case ('error') {
+        <mat-icon dcIcon size="md">{{ rejected() ? 'close_small' : 'priority_high' }}</mat-icon>
+        {{ _status.message }}
+        <span class="dc-file-upload-item__sep" aria-hidden="true">•</span>
+      }
+      @case ('done') {
+        <mat-icon dcIcon size="md">check</mat-icon>
+        {{ intl().uploaded }}
+        <span class="dc-file-upload-item__sep" aria-hidden="true">•</span>
+      }
     }
 
     {{ formatSize(_file.size) }}

@@ -521,7 +521,7 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
       const a = file('a.txt');
       drop(zone, [a]);
-      host.status.set(new Map([[a, { done: true }]]));
+      host.status.set(new Map([[a, { state: 'done' }]]));
       await fixture.whenStable();
 
       const copy = new File(['content'], a.name, { type: a.type, lastModified: a.lastModified });
@@ -864,8 +864,8 @@ describe('DcFileUpload', () => {
 
       host.status.set(
         new Map([
-          [a, { progress: 40 }],
-          [b, { error: 'Server error' }],
+          [a, { state: 'uploading', progress: 40 }],
+          [b, { state: 'error', message: 'Server error' }],
         ]),
       );
       await fixture.whenStable();
@@ -875,7 +875,7 @@ describe('DcFileUpload', () => {
           ?.textContent,
       ).toContain('Server error');
 
-      host.status.set(new Map([[a, { progress: 100, done: true }]]));
+      host.status.set(new Map([[a, { state: 'done' }]]));
       await fixture.whenStable();
       expect(el.querySelectorAll('mat-progress-bar').length).toBe(0);
       // Metadata also contains the icon ligature (`check`) and the file size.
@@ -893,8 +893,8 @@ describe('DcFileUpload', () => {
 
       host.status.set(
         new Map([
-          [a, { uploading: true }],
-          [b, { uploading: true, progress: 30 }],
+          [a, { state: 'uploading' }],
+          [b, { state: 'uploading', progress: 30 }],
         ]),
       );
       await fixture.whenStable();
@@ -917,9 +917,9 @@ describe('DcFileUpload', () => {
 
       host.status.set(
         new Map([
-          [a, { uploading: true }],
-          [b, { done: true }],
-          [c, { error: 'Server error' }],
+          [a, { state: 'uploading' }],
+          [b, { state: 'done' }],
+          [c, { state: 'error', message: 'Server error' }],
         ]),
       );
       await fixture.whenStable();

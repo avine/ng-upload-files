@@ -204,7 +204,8 @@ export class DcFileUpload implements FormValueControl<File[]> {
 
   /**
    * App-managed upload states keyed by the same `File` instances as the value; unset by default.
-   * Display only (progress, uploading, error, done): it has no influence on the selection.
+   * Display only (uploading with optional progress, done, error): it has no influence on the
+   * selection.
    * Make the field `readonly` while uploading.
    *
    * @see {@link DcFileUploadStatusMap}

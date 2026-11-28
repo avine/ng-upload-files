@@ -98,7 +98,7 @@
       <dc-file-upload-item
         rejected
         [file]="rejection.file"
-        [status]="{ error: rejectionError(rejection.reason) }"
+        [status]="{ state: 'error', message: rejectionError(rejection.reason) }"
         [canRemove]="interactive()"
         (remove)="removeRejection(rejection)"
       />

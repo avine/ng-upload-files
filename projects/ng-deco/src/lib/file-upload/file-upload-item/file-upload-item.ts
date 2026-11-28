@@ -19,8 +19,8 @@ import type { DcFileUploadStatus } from '../file-upload-types';
  * Displays a file's name, localized size and optional upload status with a configurable removal action.
  *
  * Accepts a `File` or any object with `name` and `size` properties; no file contents are read
- * or previewed. Progress is determinate when `progress` is supplied and indeterminate for
- * `uploading` alone, and is hidden when `done` or a nonempty `error` is set.
+ * or previewed. The `uploading` state shows a progress bar, determinate when `progress` is
+ * supplied; the `done` and `error` states show a success or error message instead.
  *
  * The removal button is hidden by default. Enabling it only emits a request: the consumer
  * removes the file and decides whether removal is allowed, including during uploads.
@@ -30,7 +30,7 @@ import type { DcFileUploadStatus } from '../file-upload-types';
  * @example
  * Display upload progress.
  * ```html
- * <dc-file-upload-item [file]="file" [status]="{ progress: 40 }" />
+ * <dc-file-upload-item [file]="file" [status]="{ state: 'uploading', progress: 40 }" />
  * ```
  *
  * @example
@@ -38,7 +38,7 @@ import type { DcFileUploadStatus } from '../file-upload-types';
  * ```html
  * <dc-file-upload-item
  *   [file]="file"
- *   [status]="{ done: true }"
+ *   [status]="{ state: 'done' }"
  *   canRemove
  *   (remove)="removeFile(file)"
  * />
@@ -50,8 +50,8 @@ import type { DcFileUploadStatus } from '../file-upload-types';
   selector: 'dc-file-upload-item',
   host: {
     class: 'dc-file-upload-item',
-    '[class.dc-status--danger]': '!!status()?.error',
-    '[class.dc-status--success]': '!!status()?.done && !status()?.error',
+    '[class.dc-status--danger]': "status()?.state === 'error'",
+    '[class.dc-status--success]': "status()?.state === 'done'",
   },
   imports: [MatIconButton, MatIcon, MatProgressBar /*, DcIcon */],
   styleUrl: './file-upload-item.scss',

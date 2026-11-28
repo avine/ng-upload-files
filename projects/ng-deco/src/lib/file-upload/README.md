@@ -152,8 +152,9 @@ Since Angular 21, `provideHttpClient()` uses the fetch backend, which **cannot r
 (`reportUploadProgress: true` throws NG02824; `reportProgress: true` only reports download progress).
 
 - Real progress: add `withXhr()`, ideally scoped to the routes that upload (`providers: [provideHttpClient(withXhr())]`),
-  then map `HttpEventType.UploadProgress` events to `{ progress }`.
-- Staying on fetch: push `{ uploading: true }` to get an indeterminate bar, then `{ done: true }` or `{ error }`.
+  then map `HttpEventType.UploadProgress` events to `{ state: 'uploading', progress }`.
+- Staying on fetch: push `{ state: 'uploading' }` to get an indeterminate bar, then `{ state: 'done' }` or
+  `{ state: 'error', message }`.
 
 ```ts
 this.http
@@ -161,12 +162,15 @@ this.http
   .subscribe({
     next: (event) => {
       if (event.type === HttpEventType.UploadProgress && event.total) {
-        this.setStatus(file, { progress: Math.round((100 * event.loaded) / event.total) });
+        this.setStatus(file, {
+          state: 'uploading',
+          progress: Math.round((100 * event.loaded) / event.total),
+        });
       } else if (event.type === HttpEventType.Response) {
-        this.setStatus(file, { done: true });
+        this.setStatus(file, { state: 'done' });
       }
     },
-    error: () => this.setStatus(file, { error: 'Upload failed' }),
+    error: () => this.setStatus(file, { state: 'error', message: 'Upload failed' }),
   });
 ```
 
@@ -195,7 +199,7 @@ interactive, whatever its status.
 | `acceptLabel`                                                      | `string`                                | –       | Readable formats for the hint (e.g. `Images, PDF`), defaults to `accept` |
 | `maxFileSize`                                                      | `number` (bytes)                        | –       | Inclusive                                                                |
 | `maxLength`                                                        | `number`                                | –       | Maximum number of files, set by the `maxLength` rule of Signal Forms     |
-| `fileStatusMap`                                                    | `ReadonlyMap<File, DcFileUploadStatus>` | –       | `{ progress?, uploading?, error?, done? }`, display only                 |
+| `fileStatusMap`                                                    | `ReadonlyMap<File, DcFileUploadStatus>` | –       | `uploading` (+ `progress?`), `done`, `error` (+ `message`), display only |
 | `disabled`, `readonly`, `required`, `invalid`, `touched`, `errors` |                                         |         | `FormUiControl` contract, set by the form                                |
 | `rejected`                                                         | output `DcFileUploadRejection[]`        |         | Files refused by a user selection                                        |
 | `touch`                                                            | output `void`                           |         | Emitted on selection, removal and focus leaving the component            |

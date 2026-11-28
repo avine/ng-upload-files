@@ -1,15 +1,18 @@
 import type { DcFileUpload } from './file-upload'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
 /**
- * Describes the app-managed upload state displayed for a single file.
+ * Describes the app-managed upload status displayed for a single file.
  *
- * Supply statuses through the component's `fileStatusMap` input; the component does not upload files.
- * A defined `progress` shows determinate progress, otherwise `uploading: true` shows an
- * indeterminate bar. A truthy `error` or `done` hides progress; an error takes precedence over
- * the success message when both are set. Reaching 100 percent does not implicitly set `done`.
+ * A discriminated union on `state`: each state carries only its own data, so contradictory
+ * combinations can't be expressed.
+ * - `uploading`: a defined `progress` (0 to 100) shows a determinate bar, otherwise an
+ *   indeterminate one. Reaching 100 does not imply `done`.
+ * - `done`: the upload succeeded.
+ * - `error`: the upload failed, with an app-translated `message`.
  *
- * Statuses are display only: they never change which files are selected or removable. Make the
- * field `readonly` while uploading so files can't be removed or added.
+ * Supply statuses through the component's `fileStatusMap` input; the component does not upload
+ * files. Statuses are display only: they never change which files are selected or removable.
+ * Make the field `readonly` while uploading so files can't be removed or added.
  *
  * `done` is meant to be transitional: once uploaded, the app moves the file out of the field
  * into its own list of uploaded files.
@@ -18,22 +21,26 @@ import type { DcFileUpload } from './file-upload'; // eslint-disable-line @types
  * ```ts
  * import type { DcFileUploadStatus } from '@jcdfr/ng-deco/file-upload';
  *
- * const status: DcFileUploadStatus = { progress: 40 };
- * const completed: DcFileUploadStatus = { done: true };
+ * const progress: DcFileUploadStatus = { state: 'uploading', progress: 40 };
+ * const indeterminate: DcFileUploadStatus = { state: 'uploading' };
+ * const completed: DcFileUploadStatus = { state: 'done' };
+ * const failed: DcFileUploadStatus = { state: 'error', message: 'Upload failed' };
  * ```
  *
  * @see {@link DcFileUpload}
  */
-export interface DcFileUploadStatus {
-  /** Upload percentage from 0 to 100; a defined value takes precedence over `uploading`. */
-  readonly progress?: number;
-  /** Shows indeterminate progress when true, with no defined percentage, nonempty error or `done: true`. */
-  readonly uploading?: boolean;
-  /** App-translated error message; a nonempty message hides progress and overrides success text. */
-  readonly error?: string;
-  /** Marks a successful upload and hides progress (unless `error` is also set). */
-  readonly done?: boolean;
-}
+export type DcFileUploadStatus =
+  | {
+      readonly state: 'uploading';
+      /** Upload percentage from 0 to 100; omit it for an indeterminate bar. */
+      readonly progress?: number;
+    }
+  | { readonly state: 'done' }
+  | {
+      readonly state: 'error';
+      /** App-translated error message. */
+      readonly message: string;
+    };
 
 /**
  * Associates the file instances in a control value with their app-managed upload statuses.
@@ -49,8 +56,8 @@ export interface DcFileUploadStatus {
  *
  * const file = new File(['content'], 'notes.txt');
  * const status = signal<DcFileUploadStatusMap>(new Map());
- * status.update((map) => new Map(map).set(file, { uploading: true }));
- * status.update((map) => new Map(map).set(file, { done: true }));
+ * status.update((map) => new Map(map).set(file, { state: 'uploading' }));
+ * status.update((map) => new Map(map).set(file, { state: 'done' }));
  * ```
  *
  * @see {@link DcFileUploadStatus}

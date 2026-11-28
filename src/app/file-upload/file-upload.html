@@ -17,7 +17,7 @@
 @if (uploadedFiles().length) {
   <dc-tile-container noBackground gap="0.5" itemWidth="20">
     @for (file of uploadedFiles(); track $index) {
-      <dc-file-upload-item [file]="file" [status]="{ done: true }" />
+      <dc-file-upload-item [file]="file" [status]="{ state: 'done' }" />
     }
   </dc-tile-container>
 } @else {

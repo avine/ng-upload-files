@@ -33,14 +33,29 @@ describe('DcFileUploadItem', () => {
     expect(emitted).toBe(1);
   });
 
-  it('gives precedence to the error over the success state', async () => {
+  it('renders each status state', async () => {
     const host: HTMLElement = fixture.nativeElement;
-    fixture.componentRef.setInput('status', { done: true });
+    const meta = () => host.querySelector('.dc-file-upload-item__meta')?.textContent;
+
+    fixture.componentRef.setInput('status', { state: 'uploading', progress: 40 });
     await fixture.whenStable();
+    expect(host.querySelector('mat-progress-bar')?.getAttribute('mode')).toBe('determinate');
+    expect(host.classList).not.toContain('dc-status--success');
+    expect(host.classList).not.toContain('dc-status--danger');
+
+    fixture.componentRef.setInput('status', { state: 'uploading' });
+    await fixture.whenStable();
+    expect(host.querySelector('mat-progress-bar')?.getAttribute('mode')).toBe('indeterminate');
+
+    fixture.componentRef.setInput('status', { state: 'done' });
+    await fixture.whenStable();
+    expect(host.querySelector('mat-progress-bar')).toBeNull();
     expect(host.classList).toContain('dc-status--success');
 
-    fixture.componentRef.setInput('status', { done: true, error: 'Server error' });
+    fixture.componentRef.setInput('status', { state: 'error', message: 'Server error' });
     await fixture.whenStable();
+    expect(host.querySelector('mat-progress-bar')).toBeNull();
+    expect(meta()).toContain('Server error');
     expect(host.classList).toContain('dc-status--danger');
     expect(host.classList).not.toContain('dc-status--success');
   });
