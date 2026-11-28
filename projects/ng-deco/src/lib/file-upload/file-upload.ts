@@ -8,11 +8,13 @@ import {
   afterNextRender,
   booleanAttribute,
   computed,
+  effect,
   inject,
   input,
   linkedSignal,
   model,
   output,
+  untracked,
   viewChild,
 } from '@angular/core';
 import type { FormValueControl, ValidationError } from '@angular/forms/signals';
@@ -22,8 +24,9 @@ import { DcFileDrop, dcFileFormatAccept, dcFileFormatSize } from '../file';
 import { DC_FILE_UPLOAD_INTL } from '../intl';
 import { DcAvatar } from '../avatar';
 import { DcTileModule } from '../tile';
-import { _mergeFiles } from './_file-upload-merge';
-import { _fileConstraintViolation, _numberOrUndefined } from './_file-upload-utils';
+import { _diffPartitions, _isEmptyDiff, type _PartitionDiff } from './_file-upload-diff';
+import { _partitionFiles, _replaceCandidates, type _FilePartition } from './_file-upload-partition';
+import { _numberOrUndefined, _sameFileList, _uniqueFiles } from './_file-upload-utils';
 import { DcFileUploadItem } from './file-upload-item/file-upload-item';
 import type {
   DcFileUploadRejection,
@@ -31,42 +34,52 @@ import type {
   DcFileUploadStatus,
   DcFileUploadStatusMap,
 } from './file-upload-types';
-import type { dcFileUploadValidator } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
+import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
+
+/** Files chosen by the user, and whether they were reset from an external value write. */
+interface _Candidates {
+  readonly files: readonly File[];
+  readonly external: boolean;
+}
 
 /**
  * Selects files through a picker, drag and drop or paste, with a file list and upload status display.
  *
  * The value is a plain `File[]`; the component never uploads files or previews their contents.
  * The app performs uploads and can supply progress, completion or error states through
- * `fileStatus`, keyed by the same `File` instances as the value.
+ * `fileStatusMap`, keyed by the same `File` instances as the value.
  *
- * The field holds the files waiting to be sent: it is not meant to display server-side files.
- * Show already uploaded files in a separate list, move successfully uploaded files there and
- * reset the field (e.g. `form.files().reset([])`) so it is neither touched nor invalid.
+ * The field holds the files waiting to be sent, like a native `<input type="file">`: it can't be
+ * prefilled with server-side files. Usage contract: the app makes the field `readonly` while
+ * uploading, moves uploaded files to its own list and resets the field once empty
+ * (e.g. `form.files().reset([])`). The component does not protect files being uploaded or
+ * uploaded by itself.
  *
  * Supports Signal Forms (`[formField]`), Reactive Forms (`[formControl]`) and two-way
- * `[(value)]` binding. Selection constraints reject incoming files but do not validate or
- * remove files supplied externally. Use form validators for value validation, including
- * a minimum length of one when at least one file is required.
+ * `[(value)]` binding. Use form validators for value validation, including a minimum length of
+ * one when at least one file is required.
  *
- * Multiple selection is enabled by default. Single mode replaces the current file with the
- * first accepted file. Disabled and readonly states prevent additions and removals; files
- * being uploaded or already uploaded cannot be removed, failed uploads can. Readonly mode keeps the list and status
- * display visible and replaces the selection controls with a selected-file count.
+ * The displayed lists are a pure function of the files chosen by the user (the candidates,
+ * unique, in selection order) and the current constraints (`accept`, `maxFileSize`, `maxLength`,
+ * `multiple`). Candidates matching `accept` and `maxFileSize` enter the value while a slot is
+ * free; the others are listed as rejections with their reason. Whenever the candidates or the
+ * constraints change, the value is written again, so:
+ * - the value follows constraint changes, and the field may become dirty;
+ * - lowering `maxLength` moves the extra files to the rejections;
+ * - removing a file lets the next valid rejected candidate in;
+ * - an external value write (reset, `setValue`) replaces the candidates, and is corrected when
+ *   it violates the constraints.
  *
- * Form errors with messages appear when both `invalid` and `touched` are true. Selection
- * rejections are listed with the files and announced with additions to assistive technology.
- * A rejected file gets an include button once a slot is free and it matches the current
- * `accept` and `maxFileSize`.
+ * Multiple mode (default) appends new selections to the candidates and ignores files already
+ * listed. Single mode replaces the current file with the first valid incoming file, and keeps it
+ * when no incoming file is valid. Disabled and readonly states prevent additions and removals.
+ * Readonly mode keeps the list and status display visible and replaces the selection controls
+ * with a selected-file count.
  *
- * Constraints may change at any time. Rejections show their reason against the current
- * constraints, and selected files that no longer match `accept` or `maxFileSize` are flagged
- * with an error (unless they are being uploaded or uploaded) without leaving the value. As the
- * component can't make its form invalid, add `dcValidateFileUpload()` to the schema.
- * Changing `maxLength` or `multiple` does not trim the value either.
- *
- * When removing, dismissing or including a file makes the focused
- * button disappear, focus moves to the zone.
+ * Form errors with messages appear when both `invalid` and `touched` are true. Each change of
+ * the lists made by the user or by a constraint change is announced to assistive technology in
+ * a single message; the first render and external value writes are not announced.
+ * When removing or dismissing a file makes the focused button disappear, focus moves to the zone.
  * Configure application internationalization to supply the initially empty control labels
  * and message formatters in `DC_FILE_UPLOAD_INTL`.
  *
@@ -84,10 +97,11 @@ import type { dcFileUploadValidator } from './file-upload-validators'; // eslint
  *   accept="image/*,.pdf"
  *   [maxFileSize]="5_000_000"
  *   [formField]="form.attachments"
- *   [fileStatus]="uploadStatus()"
+ *   [fileStatusMap]="uploadStatus()"
  * />
  * ```
  *
+ * @see {@link dcValidateFileUpload}
  * @see {@link dcFileUploadValidator}
  * @see {@link DC_FILE_UPLOAD_INTL}
  */
@@ -109,7 +123,11 @@ import type { dcFileUploadValidator } from './file-upload-validators'; // eslint
 export class DcFileUpload implements FormValueControl<File[]> {
   // ----- Form value control API -----
 
-  /** Selected files, initially empty; supports two-way binding through `[(value)]`. */
+  /**
+   * Selected files, initially empty; supports two-way binding through `[(value)]`.
+   * Always holds the candidates matching the current constraints: an external value violating
+   * them is corrected.
+   */
   value = model<File[]>([]);
 
   /** Disables selection and removal while keeping files visible; false by default. */
@@ -131,20 +149,18 @@ export class DcFileUpload implements FormValueControl<File[]> {
   errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
 
   /**
-   * Maximum number of selectable files, optionally supplied by a Signal Forms `maxLength` rule.
+   * Maximum number of files, optionally supplied by a Signal Forms `maxLength` rule.
    *
-   * Unset by default: multiple mode is unlimited and single mode allows one file. Zero blocks
-   * additions, negative values are treated as zero, and any positive value allows one file in
-   * single mode. Reaching the limit blocks the picker, drop and paste without removing existing
-   * files or emitting rejections; changing the limit does not trim the value.
-   * Use integer counts: multiple mode checks the count before each addition, so a fractional
-   * limit can allow a final count above the configured value.
+   * Unset by default: multiple mode is unlimited and single mode allows one file. Zero allows no
+   * file in both modes (e.g. an exhausted quota), negative values are treated as zero, and any
+   * positive value allows one file in single mode. Reaching the limit blocks the picker, drop
+   * and paste. Lowering the limit moves the extra files from the value to the rejections.
+   * Use integer counts: a fractional limit lets the value grow to the next integer.
    */
   maxLength = input(undefined, { transform: _numberOrUndefined });
 
   /**
-   * Emits after a processed selection, selected-file removal, rejected-file inclusion or focus
-   * leaving the component.
+   * Emits after a processed selection, a selected-file removal or focus leaving the component.
    * Opening the picker and dismissing a rejection do not emit.
    */
   touch = output<void>();
@@ -165,15 +181,15 @@ export class DcFileUpload implements FormValueControl<File[]> {
   label = input<string>();
 
   /**
-   * Allows multiple files by default; false replaces the value with the first accepted file.
-   * Changing modes does not trim files already in the value.
+   * Allows multiple files by default; false keeps at most one file, and a new selection replaces
+   * it. Switching to single mode moves the extra files to the rejections.
    */
   multiple = input(true, { transform: booleanAttribute });
 
   /**
    * Accepted file types in native `accept` syntax, such as `'image/*,.pdf'`; empty by default.
-   * Applied to the picker and checked for selected, dropped or pasted files. When it changes,
-   * selected files that no longer match are flagged, not removed.
+   * Applied to the picker and to dropped or pasted files. When it changes, files that no longer
+   * match move from the value to the rejections, and rejected files that now match come back.
    */
   accept = input('');
 
@@ -181,22 +197,24 @@ export class DcFileUpload implements FormValueControl<File[]> {
   acceptLabel = input<string>();
 
   /**
-   * Maximum size of an incoming file in bytes, inclusive; unset by default with no size limit.
-   * When it changes, selected files that no longer match are flagged, not removed.
+   * Maximum size of a file in bytes, inclusive; unset by default with no size limit.
+   * When it changes, files move between the value and the rejections like for `accept`.
    */
   maxFileSize = input(undefined, { transform: _numberOrUndefined });
 
   /**
    * App-managed upload states keyed by the same `File` instances as the value; unset by default.
-   * Displays progress, completion and errors, and prevents removal while an upload is in flight.
+   * Display only (progress, uploading, error, done): it has no influence on the selection.
+   * Make the field `readonly` while uploading.
    *
    * @see {@link DcFileUploadStatusMap}
    */
-  fileStatus = input<DcFileUploadStatusMap>(); // TODO: Renaming?
+  fileStatusMap = input<DcFileUploadStatusMap>();
 
   /**
-   * Emits files refused during a processed selection by type, size or file-count constraints.
-   * Rejected files never enter the value; ignored duplicates and blocked selections do not emit.
+   * Emits the incoming files refused by a user selection (picker, drop or paste) by type, size or
+   * file-count constraints. Files moved out of the value by a constraint change, ignored
+   * duplicates and blocked selections do not emit.
    *
    * @see {@link DcFileUploadRejection}
    */
@@ -222,16 +240,16 @@ export class DcFileUpload implements FormValueControl<File[]> {
   }
 
   /**
-   * Rejections from the last processed selection, dismissible individually. Kept on file removal,
-   * cleared when the value is replaced externally (e.g. reset after a successful upload).
+   * Files chosen by the user, unique, in selection order. An external value write resets them
+   * to that value; the component's own writes keep them.
    */
-  protected rejections = linkedSignal<readonly File[], DcFileUploadRejection[]>({
+  private candidates = linkedSignal<readonly File[], _Candidates>({
     source: this.value,
     computation: (value, previous) =>
-      value === this.selfWrittenValue ? (previous?.value ?? []) : [],
+      previous && value === this.selfWrittenValue
+        ? previous.value
+        : { files: _uniqueFiles(value), external: true },
   });
-
-  protected interactive = computed(() => !this.disabled() && !this.readonly());
 
   private effectiveMaxFiles = computed(() => {
     const maxLength = this.maxLength();
@@ -242,10 +260,21 @@ export class DcFileUpload implements FormValueControl<File[]> {
     return this.multiple() ? safeMaxLength : safeMaxLength === 0 ? 0 : 1;
   });
 
+  /** Value and rejections: a pure function of the candidates and the current constraints. */
+  protected partition = computed(() =>
+    _partitionFiles(this.candidates().files, {
+      accept: this.accept(),
+      maxFileSize: this.maxFileSize(),
+      maxFiles: this.effectiveMaxFiles(),
+    }),
+  );
+
+  protected interactive = computed(() => !this.disabled() && !this.readonly());
+
   protected maxFilesReached = computed(() => {
     const maxFiles = this.effectiveMaxFiles();
     return this.multiple()
-      ? maxFiles !== undefined && this.value().length >= maxFiles
+      ? maxFiles !== undefined && this.partition().value.length >= maxFiles
       : maxFiles === 0;
   });
 
@@ -276,20 +305,6 @@ export class DcFileUpload implements FormValueControl<File[]> {
 
   protected showErrors = computed(() => this.invalid() && this.touched());
 
-  protected rejectionError(reason: DcFileUploadRejectionReason) {
-    switch (reason) {
-      case 'accept': {
-        return this.intl().rejectedAccept;
-      }
-      case 'maxFileSize': {
-        return this.intl().rejectedMaxFileSize(this.formatSize(this.maxFileSize() ?? 0));
-      }
-      case 'maxFiles': {
-        return this.intl().rejectedMaxFiles(this.effectiveMaxFiles() ?? 1);
-      }
-    }
-  }
-
   /** Errors coming from the form. Errors without message can't be displayed and are skipped. */
   protected errorMessages = computed(() =>
     this.errors()
@@ -310,6 +325,60 @@ export class DcFileUpload implements FormValueControl<File[]> {
    * `focusout` that must not mark the field as touched.
    */
   private pickerOpen = false;
+
+  /** Partition announced last; `undefined` until the first render. */
+  private announcedPartition?: _FilePartition;
+
+  /** Candidates of the partition announced last, to detect external resets. */
+  private announcedCandidates?: _Candidates;
+
+  constructor() {
+    // Write-back: the value always mirrors the partition.
+    effect(() => {
+      const next = this.partition().value;
+      if (!_sameFileList(next, this.value())) {
+        untracked(() => this.selfSetValue(next));
+      }
+    });
+
+    // Announces the difference with the previous partition, except on the first render and
+    // after an external value write.
+    effect(() => {
+      const partition = this.partition();
+      const candidates = this.candidates();
+      const previous = this.announcedPartition;
+      const silent = !previous || (candidates !== this.announcedCandidates && candidates.external);
+      this.announcedPartition = partition;
+      this.announcedCandidates = candidates;
+      if (silent) {
+        return;
+      }
+      const diff = _diffPartitions(previous, partition);
+      if (!_isEmptyDiff(diff)) {
+        // LiveAnnouncer replaces the pending message: announce the whole change in one call.
+        untracked(() => this.announcer.announce(this.announcement(diff), 'polite'));
+      }
+    });
+  }
+
+  protected rejectionError(reason: DcFileUploadRejectionReason): string {
+    switch (reason) {
+      case 'accept': {
+        return this.intl().rejectedAccept;
+      }
+      case 'maxFileSize': {
+        return this.intl().rejectedMaxFileSize(this.formatSize(this.maxFileSize() ?? 0));
+      }
+      case 'maxFiles': {
+        return this.intl().rejectedMaxFiles(this.effectiveMaxFiles() ?? 1);
+      }
+    }
+  }
+
+  /** App-managed status of a value file, displayed as is. */
+  protected statusOf(file: File): DcFileUploadStatus | undefined {
+    return this.fileStatusMap()?.get(file);
+  }
 
   protected showPicker(): void {
     if (!this.canAddFiles()) {
@@ -341,137 +410,63 @@ export class DcFileUpload implements FormValueControl<File[]> {
     }
   }
 
-  /** Adds files from the picker, a drop or a paste. */
-  protected addFiles(files: readonly File[]): void {
-    if (!this.canAddFiles() || files.length === 0) {
+  /** Adds files from the picker, a drop or a paste to the candidates. */
+  protected addFiles(incoming: readonly File[]): void {
+    if (!this.canAddFiles() || incoming.length === 0) {
       return;
     }
 
-    const prevFiles = this.value();
+    const files = this.multiple()
+      ? _uniqueFiles([...this.candidates().files, ...incoming])
+      : _replaceCandidates(this.partition().value, incoming, {
+          accept: this.accept(),
+          maxFileSize: this.maxFileSize(),
+        });
+    this.candidates.set({ files, external: false });
 
-    const { files: nextFiles, rejections } = _mergeFiles(prevFiles, files, {
-      accept: this.accept(),
-      maxFileSize: this.maxFileSize(),
-      maxFiles: this.effectiveMaxFiles(),
-      multiple: this.multiple(),
-    });
-
-    this.rejections.set(rejections);
+    const rejections = this.partition().rejections.filter(({ file }) => incoming.includes(file));
     if (rejections.length) {
       this.rejected.emit(rejections);
     }
 
-    const changed =
-      nextFiles.length !== prevFiles.length ||
-      nextFiles.some((file, index) => file !== prevFiles[index]);
-    if (changed) {
-      this.selfSetValue(nextFiles);
-    }
-
-    const announcements: string[] = [];
-    const addedFileCount = nextFiles.filter((file) => !prevFiles.includes(file)).length;
-    if (addedFileCount) {
-      announcements.push(this.intl().filesAdded(addedFileCount));
-    }
-    for (const rejection of rejections) {
-      announcements.push(`${rejection.file.name}: ${this.rejectionError(rejection.reason)}`);
-    }
-    if (announcements.length) {
-      // LiveAnnouncer replaces pending messages: announce the whole selection in one call.
-      this.announcer.announce(announcements.join('. '), 'polite');
-    }
-
     this.touch.emit();
   }
 
-  /** Removes an eligible file and focuses the zone after rendering. */
+  /** Removes a value file and focuses the zone after rendering. */
   protected removeFile(file: File): void {
-    if (!this.canRemove(file)) {
-      return;
+    if (this.removeCandidate(file)) {
+      this.touch.emit();
     }
-    this.selfSetValue(this.value().filter((other) => other !== file));
-    this.announcer.announce(this.intl().fileRemoved(file.name));
-    this.focusZone();
-    this.touch.emit();
-  }
-
-  /** Current per-file constraints, read again whenever they change. */
-  private fileConstraints = computed(() => ({
-    accept: this.accept(),
-    maxFileSize: this.maxFileSize(),
-  }));
-
-  /**
-   * Whether the value has room for one more file. Unlike `maxFilesReached`, single mode counts
-   * its only slot: it is free only when no file is selected (replacing is not including).
-   */
-  private hasFreeSlot = computed(() => {
-    const maxFiles = this.effectiveMaxFiles();
-    return maxFiles === undefined || this.value().length < maxFiles;
-  });
-
-  /**
-   * Why a rejected file is still out of the selection, evaluated against the current
-   * constraints rather than those of its selection: format, then size, then a missing slot.
-   * `undefined` when it now fits. The stored `reason` is only what `rejected` emitted.
-   */
-  protected currentRejectionReason({
-    file,
-  }: DcFileUploadRejection): DcFileUploadRejectionReason | undefined {
-    return (
-      _fileConstraintViolation(file, this.fileConstraints()) ??
-      (this.hasFreeSlot() ? undefined : ('maxFiles' as const))
-    );
-  }
-
-  /** Whether a rejected file can be moved into the selection: it fits the current constraints. */
-  protected canIncludeRejection(rejection: DcFileUploadRejection): boolean {
-    return this.interactive() && !this.currentRejectionReason(rejection);
-  }
-
-  /**
-   * Status displayed for a selected file: the app's upload status while uploading or once
-   * uploaded, otherwise an error when the file no longer matches the current `accept` or
-   * `maxFileSize` (more actionable than an upload error, as a retry would fail), otherwise the
-   * app's status. Display only: add `dcValidateFileUpload()` to the schema for the form to be
-   * invalid too.
-   */
-  protected displayedStatusOf(file: File): DcFileUploadStatus | undefined {
-    const status = this.fileStatus()?.get(file);
-    if (this.isUploadingOrDone(status)) {
-      return status;
-    }
-    const violation = _fileConstraintViolation(file, this.fileConstraints());
-    return violation ? { error: this.rejectionError(violation) } : status;
-  }
-
-  /** Moves a rejected file into the selection and focuses the zone after rendering. */
-  protected includeRejection(rejection: DcFileUploadRejection): void {
-    if (!this.canIncludeRejection(rejection)) {
-      return;
-    }
-    const { file } = rejection;
-    const prevFiles = this.value();
-    const { files: nextFiles } = _mergeFiles(prevFiles, [file], {
-      accept: this.accept(),
-      maxFileSize: this.maxFileSize(),
-      maxFiles: this.effectiveMaxFiles(),
-      multiple: this.multiple(),
-    });
-    if (!nextFiles.includes(file)) {
-      return;
-    }
-
-    this.selfSetValue(nextFiles);
-    this.removeRejection(rejection);
-    this.announcer.announce(this.intl().filesAdded(1));
-    this.touch.emit();
   }
 
   /** Dismisses a rejection and focuses the zone after rendering. */
-  protected removeRejection(rejection: DcFileUploadRejection): void {
-    this.rejections.update((rejections) => rejections.filter((other) => other !== rejection));
+  protected removeRejection({ file }: DcFileUploadRejection): void {
+    this.removeCandidate(file);
+  }
+
+  private removeCandidate(file: File): boolean {
+    if (!this.interactive()) {
+      return false;
+    }
+    const { files } = this.candidates();
+    this.candidates.set({ files: files.filter((other) => other !== file), external: false });
     this.focusZone();
+    return true;
+  }
+
+  /** Single announcement message for a partition change. */
+  private announcement({ removed, excluded, added, rejected }: _PartitionDiff): string {
+    const intl = this.intl();
+    return [
+      ...removed.map(({ name }) => intl.fileRemoved(name)),
+      ...excluded.map(({ file, reason }) =>
+        intl.fileExcluded(file.name, this.rejectionError(reason)),
+      ),
+      ...(added.length ? [intl.filesAdded(added.length)] : []),
+      ...rejected.map(({ file, reason }) =>
+        intl.fileRejected(file.name, this.rejectionError(reason)),
+      ),
+    ].join('. ');
   }
 
   /**
@@ -481,23 +476,6 @@ export class DcFileUpload implements FormValueControl<File[]> {
    */
   private focusZone(): void {
     afterNextRender(() => this.zone().nativeElement.focus(), { injector: this.injector });
-  }
-
-  /**
-   * Allows removal only when interactive and the file is neither being uploaded nor uploaded:
-   * removing it from the field would not delete it on the server. Failed uploads stay removable.
-   */
-  protected canRemove(file: File): boolean {
-    return this.interactive() && !this.isUploadingOrDone(this.fileStatus()?.get(file));
-  }
-
-  /** Whether a status describes an upload in progress or done, without error. */
-  private isUploadingOrDone(status: DcFileUploadStatus | undefined): boolean {
-    return (
-      !!status &&
-      !status.error &&
-      (!!status.uploading || status.progress !== undefined || !!status.done)
-    );
   }
 
   private formatSize(bytes: number): string {

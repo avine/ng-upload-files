@@ -1,40 +1,55 @@
-# ../file-upload
+# @jcdfr/ng-deco/file-upload
 
 File picker with drag and drop and per-file status display.
 
 The component is **dumb by design**: its value is a plain `File[]` and it never performs HTTP calls.
-The app uploads the files (typically on submit) and may push progress/errors back through `[fileStatus]`.
+The app uploads the files (typically on submit) and may push progress/errors back through `[fileStatusMap]`.
+
+```ts
+import { DcFileUpload } from '@jcdfr/ng-deco/file-upload';
+```
 
 ## Scope and recommended flow
 
-The field selects **files to send**, like a native `<input type="file">`: it can't be prefilled with
-server-side files (they are not `File` objects). Display already uploaded files in a separate list.
+The field holds **files waiting to be sent**, like a native `<input type="file">`: it can't be
+prefilled with server-side files (they are not `File` objects). Display already uploaded files in a
+separate list.
 
 1. The user selects files: they wait in the field.
-2. On submit, the app uploads them and pushes their status through `[fileStatus]`.
-3. Uploaded files leave the field for the app's list; failed files stay in the field for a retry.
-4. Once the field is empty, reset it so it is neither touched nor invalid, which also clears rejections:
-   `form.files().reset([])` (Signal Forms), `control.reset([])` (ReactiveForms).
+2. On submit, the app makes the field `readonly` (and locks the form), uploads the files and pushes
+   their status through `[fileStatusMap]`.
+3. Uploaded files leave the field for the app's own list (e.g. a table reflecting the server);
+   failed files stay in the field for a retry.
+4. Once the field is empty, the app resets it so it is neither touched nor invalid, which also
+   clears the rejections: `form.files().reset([])` (Signal Forms), `control.reset([])` (Reactive Forms).
+
+> **Usage contract**: the app locks the field while uploading and empties it after success.
+> The component does not protect files being uploaded or uploaded by itself: `fileStatusMap` is
+> display only.
 
 Without a form (e.g. an import zone processing files as soon as they are dropped), bind `[(value)]`
 or listen to `(valueChange)`.
 
 ## Contents
 
-| Export                                         | Kind                       | Role                                                                                         |
-| ---------------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| `DcFileUpload`                                 | component `dc-file-upload` | `FormValueControl<File[]>`: Signal Forms (`[formField]`) and ReactiveForms (`[formControl]`) |
-| `dcValidateFileUpload`                         | Signal Forms rule          | Field invalid while a file doesn't match `accept` / `maxFileSize` (`dcFileUpload` kind)      |
-| `dcFileUploadValidator`                        | ReactiveForms validator    | Same, plus `maxFiles`, with fixed constraints (`dcFileUpload` error key)                     |
-| `dcFileUploadViolations`                       | function                   | Lists every violation with the offending files, without any form                             |
-| `DcFileUploadStatus`, `DcFileUploadRejection`… | types                      | File status pushed by the app, files refused at selection, constraints                       |
+| Export                                         | Kind                       | Role                                                                                          |
+| ---------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| `DcFileUpload`                                 | component `dc-file-upload` | `FormValueControl<File[]>`: Signal Forms (`[formField]`) and Reactive Forms (`[formControl]`) |
+| `DcFileUploadItem`                             | component                  | A file's name, size and status, with an optional remove button                                |
+| `dcValidateFileUpload`                         | Signal Forms rule          | Optional: field invalid while a file doesn't match `accept` / `maxFileSize` (`dcFileUpload`)  |
+| `dcFileUploadValidator`                        | Reactive Forms validator   | Same, plus `maxFiles`, with fixed constraints (`dcFileUpload` error key)                      |
+| `dcFileUploadViolations`                       | function                   | Lists every violation with the offending files, without any form                              |
+| `DcFileUploadStatus`, `DcFileUploadRejection`… | types                      | File status pushed by the app, files kept out of the value, constraints                       |
 
 Generic file building blocks (`DcFileDrop`, `dcFileMatchesAccept`, `dcFileFormatAccept`, `dcFileFormatSize`)
-live in `../file`.
+live in `@jcdfr/ng-deco/file`.
 
 ## Usage (Signal Forms)
 
 ```ts
+import { form, maxLength, minLength, required } from '@angular/forms/signals';
+import type { DcFileUploadStatusMap } from '@jcdfr/ng-deco/file-upload';
+
 readonly model = signal({ files: [] as File[] });
 readonly uploadForm = form(this.model, (path) => {
   required(path.files); // flags the field as required (asterisk)...
@@ -50,12 +65,86 @@ readonly status = signal<DcFileUploadStatusMap>(new Map());
   accept="image/*,.pdf"
   [maxFileSize]="5_000_000"
   [formField]="uploadForm.files"
-  [fileStatus]="status()"
+  [fileStatusMap]="status()"
 />
 ```
 
 > Signal Forms' `required()` does not consider `[]` as empty (only `null`, `undefined`, `''`, `false`).
 > Use `minLength(path, 1)` for the actual error.
+
+## Selection model
+
+The displayed lists are a **pure function of two inputs**: the files chosen by the user (the
+_candidates_) and the current constraints (`accept`, `maxFileSize`, `maxLength`, `multiple`).
+Whenever one of them changes, the value, the rejections and every item message are re-evaluated.
+
+- **Candidates** are unique (same name, size and `lastModified` = same file), in selection order.
+  - Multiple mode: a new selection, drop or paste is appended. A file already listed (in the value
+    or in the rejections) is ignored as a duplicate: nothing changes and nothing is announced.
+  - Single mode: a new selection replaces the candidates. If no incoming file matches `accept` and
+    `maxFileSize`, the current file stays. Selecting the current file again keeps its instance (and
+    its status).
+  - Removing a file or dismissing a rejection removes it from the candidates.
+- **Partition**: candidates are walked in order. A file violating `accept` or `maxFileSize` is
+  rejected with that reason. Otherwise it enters the value while there is a free slot, else it is
+  rejected with "limit reached".
+- **Limit**: `maxLength` from Signal Forms (or the `[maxLength]` input). Multiple mode uses it as is;
+  single mode keeps at most one file but honors `0` ("no file allowed", e.g. an exhausted quota).
+  Negative values are treated as `0`. Without a limit, multiple mode is unlimited and single mode
+  allows one file.
+- The component writes the value whenever the partition changes.
+
+Consequences:
+
+- **The value follows the constraints**: changing `accept`, `maxFileSize`, `maxLength` or `multiple`
+  can change the value, and the field may become dirty.
+- Lowering `maxLength` (or switching to single mode) moves the extra files to the rejections; raising
+  it brings them back.
+- Removing a value file lets the next valid candidate in automatically.
+- An **external write** (`reset`, `setValue`, model update) replaces the candidates with that value.
+  If it violates the constraints, the component corrects it (duplicates and offending files are
+  moved out).
+- The `(rejected)` output only emits the files refused by a user selection (picker, drop, paste),
+  not those moved out by a constraint change.
+
+When the limit is reached, browse, drop and paste are blocked, the drop hint is hidden and the
+constraint hint shows "File limit reached". Files remain removable unless the field is disabled or
+readonly.
+
+### Validators
+
+While the component is rendered, its value never violates `accept`, `maxFileSize` or the limit:
+**`dcValidateFileUpload()` is not needed** in the usual case, where the field is always on screen
+(it would never report an error). Keep `maxLength()` though: it is how the component receives its
+limit through `[formField]`.
+
+The correction is made by the rendered component, after a change detection. Add the rule, with
+the same values as the inputs (as functions when they change), when the form can be validated
+without that correction:
+
+- the component is not rendered: multi-step forms, hidden tabs (`@if`), `@defer` blocks, model
+  restored from a draft or written elsewhere;
+- the app writes the value (or changes a constraint) and submits in the same synchronous handler,
+  before the component corrects it;
+- the schema must be correct on its own, e.g. unit tests of the form without DOM.
+
+```ts
+import { form, maxLength } from '@angular/forms/signals';
+import { dcValidateFileUpload } from '@jcdfr/ng-deco/file-upload';
+
+// Multi-step form: the files step is not rendered when the summary step submits.
+readonly wizardForm = form(this.model, (path) => {
+  dcValidateFileUpload(path.files, {
+    accept: () => this.accept(),
+    maxFileSize: () => this.maxFileSize(),
+    message: 'Some files do not match the accepted formats or size',
+  });
+  maxLength(path.files, () => this.maxFiles());
+});
+```
+
+With Reactive Forms, `dcFileUploadValidator()` takes fixed constraints (including `maxFiles`):
+replace it (`setValidators()`) and call `updateValueAndValidity()` when they change.
 
 ## Upload progress with HttpClient
 
@@ -89,77 +178,42 @@ A selection summary replaces the drop hint, even without constraints: "No files 
 "1 file selected" or "N files selected". Translate it through the `filesSelectedHint` signal of
 `DC_FILE_UPLOAD_INTL`. Constraint hints remain visible alongside the summary.
 
-- Signal Forms: `readonly(path.files, () => this.uploading())` in the schema.
-- ReactiveForms: `[readonly]="uploading()"` binding (ReactiveForms has no readonly state).
+- Signal Forms: `readonly(path.files, { when: () => this.uploading() })` in the schema.
+- Reactive Forms: `[readonly]="uploading()"` binding (Reactive Forms has no readonly state).
 
-As a safety net, the component never lets the user remove a file being uploaded (`uploading` or
-`progress`) or uploaded (`done`): removing it from the field would not delete it on the server.
-Files with an `error` stay removable.
-
-### Changing constraints
-
-`accept`, `maxFileSize`, `maxLength` and `multiple` may change at any time (e.g. depending on another
-field). Files already in the value are never removed or trimmed, but:
-
-- rejected files show their reason against the current constraints, and get an include button as soon
-  as they fit;
-- selected files that no longer match `accept` or `maxFileSize` are flagged with an error, unless
-  they are being uploaded or uploaded (the constraint error replaces an upload error, as a retry
-  would fail anyway).
-
-The component can't make its form invalid: add the matching rule to the schema, with the same values
-as the inputs (as functions when they change).
-
-```ts
-readonly uploadForm = form(this.model, (path) => {
-  dcValidateFileUpload(path.files, {
-    accept: () => this.accept(),
-    maxFileSize: () => this.maxFileSize(),
-    message: 'Some files no longer match the accepted formats or size',
-  });
-  maxLength(path.files, () => this.maxFiles());
-});
-```
-
-With ReactiveForms, `dcFileUploadValidator()` takes fixed constraints: replace it (`setValidators()`)
-and call `updateValueAndValidity()` when they change.
+This is part of the usage contract: the component lets the user remove any file while the field is
+interactive, whatever its status.
 
 ## Inputs / outputs
 
 | Name                                                               | Type                                    | Default | Notes                                                                    |
 | ------------------------------------------------------------------ | --------------------------------------- | ------- | ------------------------------------------------------------------------ |
-| `value`                                                            | `model<File[]>`                         | `[]`    | Bound by the form directive                                              |
+| `value`                                                            | `model<File[]>`                         | `[]`    | Bound by the form directive; corrected to match the constraints          |
 | `label`                                                            | `string`                                | –       | Visible label, labels the group and the list                             |
 | `multiple`                                                         | `boolean`                               | `true`  | Single mode: a new file replaces the current one                         |
 | `accept`                                                           | `string`                                | `''`    | Native `accept` syntax, also enforced on drop/paste                      |
 | `acceptLabel`                                                      | `string`                                | –       | Readable formats for the hint (e.g. `Images, PDF`), defaults to `accept` |
-| `maxFileSize`                                                      | `number` (bytes)                        | –       |                                                                          |
+| `maxFileSize`                                                      | `number` (bytes)                        | –       | Inclusive                                                                |
 | `maxLength`                                                        | `number`                                | –       | Maximum number of files, set by the `maxLength` rule of Signal Forms     |
-| `fileStatus`                                                       | `ReadonlyMap<File, DcFileUploadStatus>` | –       | `{ progress?, uploading?, error?, done? }`, display only                 |
+| `fileStatusMap`                                                    | `ReadonlyMap<File, DcFileUploadStatus>` | –       | `{ progress?, uploading?, error?, done? }`, display only                 |
 | `disabled`, `readonly`, `required`, `invalid`, `touched`, `errors` |                                         |         | `FormUiControl` contract, set by the form                                |
-| `rejected`                                                         | output `DcFileUploadRejection[]`        |         | Files refused at selection: they never enter the value                   |
+| `rejected`                                                         | output `DcFileUploadRejection[]`        |         | Files refused by a user selection                                        |
 | `touch`                                                            | output `void`                           |         | Emitted on selection, removal and focus leaving the component            |
 
-With ReactiveForms, bind `[maxLength]` directly (add `Validators.maxLength()` to get the error in the form).
+With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` to get the error in the form).
 
-Without a limit, multiple mode accepts any number of files and single mode accepts one.
-`maxLength="0"` blocks additions in both modes; negative values are treated as zero.
-In single mode, any positive limit allows one file, and a new selection replaces the current file.
+## Accessibility
 
-When the limit is reached, browse, drop and paste are blocked, the drop hint is hidden,
-and the constraint hint shows "File limit reached". Existing files remain removable
-(unless disabled, readonly or uploading); once removal frees a place, browse is re-enabled.
-
-Focus never ends on `<body>`: when removing, dismissing or including a file makes the focused
-button disappear, focus moves to the zone (`tabindex="-1"`) after the next render.
-
-Form errors are displayed once the field is touched (errors without `message` are skipped).
-Selection rejections are listed with the files until they are dismissed, the next selection or an
-external value change. A rejected file gets an include button once it fits the current constraints: a slot is free (in
-single mode, once the selected file is removed) and it matches the current `accept` and
-`maxFileSize`. It then joins the selection. Each selection's additions and rejections
-(file name and reason) are announced together through `LiveAnnouncer`; the form-error live region
-remains separate.
+- **Announcements**: after each new partition, the difference with the previous one is announced
+  in a single `LiveAnnouncer` message, e.g. "2 files added. c.txt rejected: limit of 3 files
+  reached." or "b.pdf removed: file format not accepted.". Nothing is announced on the first render
+  nor after an external write (the app announces the upload result in its own context). The
+  form-error live region remains separate.
+- **Focus** never ends on `<body>`: when removing or dismissing a file makes the focused button
+  disappear, focus moves to the zone (`tabindex="-1"`) after the next render. The zone shows a
+  focus ring on `:focus-visible` only. Opening the native file dialog does not mark the field as
+  touched.
+- Form errors are displayed once the field is touched (errors without `message` are skipped).
 
 ## Styling
 
@@ -173,4 +227,5 @@ touch-only devices get the browse button alone (pure CSS, SSR-safe).
 ## Dependencies
 
 `@angular/core`, `@angular/forms` (types + `dcFileUploadValidator`), `@angular/cdk` (`LiveAnnouncer`, `_IdGenerator`),
-`@angular/material` (button, icon, progress-bar), `../file`, `../icon`.
+`@angular/material` (button, icon, progress-bar), `@jcdfr/ng-deco/avatar`, `@jcdfr/ng-deco/file`, `@jcdfr/ng-deco/icon`,
+`@jcdfr/ng-deco/intl`, `@jcdfr/ng-deco/tile`.

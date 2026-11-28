@@ -21,7 +21,7 @@ import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-
  *
  * @example
  * ```ts
- * import { dcFileUploadViolations } from '../file-upload';
+ * import { dcFileUploadViolations } from '@jcdfr/ng-deco/file-upload';
  *
  * const file = new File(['content'], 'notes.txt', { type: 'text/plain' });
  * const errors = dcFileUploadViolations([file], { accept: '.pdf', maxFiles: 1 });

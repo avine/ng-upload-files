@@ -30,29 +30,15 @@
     } @else if (_status?.done) {
       <mat-icon dcIcon size="md">check</mat-icon>
       {{ intl().uploaded }}
-    } @else if (hint()) {
-      {{ hint() }}
     }
 
-    @if (_status?.error || _status?.done || hint()) {
+    @if (_status?.error || _status?.done) {
       <span class="dc-file-upload-item__sep" aria-hidden="true">•</span>
     }
 
     {{ formatSize(_file.size) }}
   </div>
 </div>
-
-@if (canInclude()) {
-  <button
-    matIconButton
-    type="button"
-    class="dc-file-upload-item__action"
-    [attr.aria-label]="intl().include(_file.name)"
-    (click)="include.emit()"
-  >
-    <mat-icon>add</mat-icon>
-  </button>
-}
 
 @if (canRemove()) {
   <button

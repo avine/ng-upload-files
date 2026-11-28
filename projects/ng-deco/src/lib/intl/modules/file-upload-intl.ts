@@ -11,7 +11,7 @@ import type { provideDcIntl } from '../intl-provider'; // eslint-disable-line @t
  * @example
  * Customize the browse label while keeping the remaining English messages.
  * ```ts
- * import { DC_INTL_CONFIG_EN, type DcFileUploadIntl } from '../intl';
+ * import { DC_INTL_CONFIG_EN, type DcFileUploadIntl } from '@jcdfr/ng-deco/intl';
  *
  * const labels: DcFileUploadIntl = {
  *   ...DC_INTL_CONFIG_EN.fileUpload,
@@ -61,15 +61,6 @@ export interface DcFileUploadIntl {
    * @param fileName Name of the file to remove.
    */
   remove: (fileName: string) => string;
-  /**
-   * Formats the accessible name of the button moving a rejected file into the selection,
-   * once it fits the current constraints.
-   *
-   * @param fileName Name of the file to include.
-   */
-  include: (fileName: string) => string;
-  /** Note shown on a rejected file that now fits the current constraints and can be included. */
-  includable: string;
   /** Status text shown when the application marks a file upload as done. */
   uploaded: string;
   /** Rejection message for a file that does not match the accepted types. */
@@ -87,17 +78,34 @@ export interface DcFileUploadIntl {
    */
   rejectedMaxFiles: (max: number) => string;
   /**
-   * Formats the live announcement after files are added to the selection.
+   * Formats the live announcement after files enter the selection.
    *
    * @param count Number of newly added files, not the total selection size.
    */
   filesAdded: (count: number) => string;
   /**
-   * Formats the live announcement after a selected file is removed.
+   * Formats the live announcement after a selected or rejected file is removed from the list.
    *
    * @param fileName Name of the removed file.
    */
   fileRemoved: (fileName: string) => string;
+  /**
+   * Formats the live announcement for a file rejected by a selection or whose rejection reason
+   * changed.
+   *
+   * @param fileName Name of the rejected file.
+   * @param reason Localized rejection message (`rejectedAccept`, `rejectedMaxFileSize` or
+   * `rejectedMaxFiles`), as displayed on the file.
+   */
+  fileRejected: (fileName: string, reason: string) => string;
+  /**
+   * Formats the live announcement for a selected file moved to the rejections by a constraint
+   * change (e.g. a stricter `accept` or a lower file-count limit).
+   *
+   * @param fileName Name of the excluded file.
+   * @param reason Localized rejection message, as displayed on the file.
+   */
+  fileExcluded: (fileName: string, reason: string) => string;
 }
 
 /**
@@ -112,7 +120,7 @@ export interface DcFileUploadIntl {
  * Replace only the file-picker messages without changing the selected locale.
  * ```ts
  * import { inject } from '@angular/core';
- * import { DC_FILE_UPLOAD_INTL, DC_INTL_CONFIG_EN } from '../intl';
+ * import { DC_FILE_UPLOAD_INTL, DC_INTL_CONFIG_EN } from '@jcdfr/ng-deco/intl';
  *
  * const labels = inject(DC_FILE_UPLOAD_INTL);
  * labels.set({ ...DC_INTL_CONFIG_EN.fileUpload, browse: 'Choose files' });
@@ -135,13 +143,13 @@ export const DC_FILE_UPLOAD_INTL = new InjectionToken('DC_FILE_UPLOAD_INTL', {
       maxFiles: () => '',
       maxFilesReached: '',
       remove: () => '',
-      include: () => '',
-      includable: '',
       uploaded: '',
       rejectedAccept: '',
       rejectedMaxFileSize: () => '',
       rejectedMaxFiles: () => '',
       filesAdded: () => '',
       fileRemoved: () => '',
+      fileRejected: () => '',
+      fileExcluded: () => '',
     }),
 });

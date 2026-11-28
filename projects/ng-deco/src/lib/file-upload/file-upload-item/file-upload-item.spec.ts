@@ -20,16 +20,16 @@ describe('DcFileUploadItem', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows the include button only when allowed and emits on click', async () => {
+  it('shows the remove button only when allowed and emits on click', async () => {
     const host: HTMLElement = fixture.nativeElement;
-    const include = () => host.querySelector<HTMLButtonElement>('.dc-file-upload-item__action');
-    expect(include()).toBeNull();
+    const remove = () => host.querySelector<HTMLButtonElement>('.dc-file-upload-item__action');
+    expect(remove()).toBeNull();
 
     let emitted = 0;
-    component.include.subscribe(() => emitted++);
-    fixture.componentRef.setInput('canInclude', true);
+    component.remove.subscribe(() => emitted++);
+    fixture.componentRef.setInput('canRemove', true);
     await fixture.whenStable();
-    include()!.click();
+    remove()!.click();
     expect(emitted).toBe(1);
   });
 

@@ -1,6 +1,21 @@
 import { dcFileMatchesAccept } from '../file';
 import type { DcFileUploadConstraints, DcFileUploadRejectionReason } from './file-upload-types';
 
+/** Compares file names, sizes and last-modified timestamps, without comparing MIME types or contents. */
+export const _isSameFile = (a: File, b: File): boolean =>
+  a.name === b.name && a.size === b.size && a.lastModified === b.lastModified;
+
+/**
+ * Returns a new array without duplicates (see `_isSameFile`), keeping the first instance of each
+ * file and the original order.
+ */
+export const _uniqueFiles = (files: readonly File[]): File[] =>
+  files.filter((file, index) => files.findIndex((other) => _isSameFile(other, file)) === index);
+
+/** Whether two file lists hold the same instances in the same order. */
+export const _sameFileList = (a: readonly File[], b: readonly File[]): boolean =>
+  a.length === b.length && a.every((file, index) => file === b[index]);
+
 /** Whether a file is within the maximum size in bytes (inclusive); `undefined` means no limit. */
 export const _fitsMaxFileSize = (file: File, maxFileSize: number | undefined): boolean =>
   maxFileSize === undefined || file.size <= maxFileSize;

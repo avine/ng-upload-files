@@ -54,7 +54,7 @@ function pick(input: HTMLInputElement, files: File[]): void {
       label="Attachments"
       [accept]="accept()"
       [multiple]="multiple()"
-      [fileStatus]="status()"
+      [fileStatusMap]="status()"
       [formField]="uploadForm.files"
       (rejected)="rejections.set($event)"
     />
@@ -372,8 +372,9 @@ describe('DcFileUpload', () => {
       },
     );
 
-    it('reacts to changes of the schema limit without removing existing files', async () => {
-      const { fixture, host, el, zone, browse, input, fileDrop, hints } = await setup();
+    it('moves extra files to the rejections when the schema limit is lowered', async () => {
+      const { fixture, host, el, zone, browse, input, fileDrop, hints, rejectionMeta } =
+        await setup();
       const [a, b, c, d] = ['a.txt', 'b.txt', 'c.txt', 'd.txt'].map((name) => file(name));
       expect(hints()).toEqual(['2 files max']);
       drop(zone, [a, b]);
@@ -383,15 +384,17 @@ describe('DcFileUpload', () => {
 
       host.maxLength.set(1);
       await fixture.whenStable();
-      expect(host.model().files).toEqual([a, b]);
-      expect(host.uploadForm.files().invalid()).toBe(true);
+      expect(host.model().files).toEqual([a]);
+      expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 1 file reached')]);
+      expect(host.uploadForm.files().invalid()).toBe(false);
       expect(browse.disabled).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
 
       host.maxLength.set(3);
       await fixture.whenStable();
-      expect(host.uploadForm.files().invalid()).toBe(false);
+      expect(host.model().files).toEqual([a, b]);
+      expect(rejectionMeta()).toEqual([]);
       expect(browse.disabled).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
@@ -417,9 +420,9 @@ describe('DcFileUpload', () => {
     });
 
     it('updates the full state when switching between multiple and single mode', async () => {
-      const { fixture, host, zone, browse, input, fileDrop, hints } = await setup();
+      const { fixture, host, zone, browse, input, fileDrop, hints, rejectionMeta } = await setup();
       host.maxLength.set(1);
-      const [a, b] = [file('a.txt'), file('b.txt')];
+      const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
       host.model.set({ files: [a] });
       await fixture.whenStable();
       expect(browse.disabled).toBe(true);
@@ -435,16 +438,21 @@ describe('DcFileUpload', () => {
       expect(host.model().files).toEqual([b]);
 
       host.multiple.set(true);
+      host.maxLength.set(undefined);
       await fixture.whenStable();
-      expect(browse.disabled).toBe(true);
-      expect(input.disabled).toBe(true);
-      expect(fileDrop.disabled()).toBe(true);
-      expect(hints()).toEqual(['File limit reached']);
+      drop(zone, [c]);
+      await fixture.whenStable();
+      expect(host.model().files).toEqual([b, c]);
 
       host.multiple.set(false);
-      host.maxLength.set(0);
       await fixture.whenStable();
       expect(host.model().files).toEqual([b]);
+      expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 1 file reached')]);
+
+      host.maxLength.set(0);
+      await fixture.whenStable();
+      expect(host.model().files).toEqual([]);
+      expect(rejectionMeta()).toHaveLength(2);
       expect(browse.disabled).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
@@ -473,6 +481,38 @@ describe('DcFileUpload', () => {
       drop(zone, [b]);
       await fixture.whenStable();
       expect(host.model().files).toEqual([b]);
+    });
+
+    it('keeps the current file in single mode when no incoming file is valid', async () => {
+      const { fixture, host, zone, rejectionMeta } = await setup();
+      host.multiple.set(false);
+      host.accept.set('image/*');
+      await fixture.whenStable();
+      const [a, b] = [file('a.png', 'image/png'), file('b.txt')];
+      drop(zone, [a]);
+      await fixture.whenStable();
+      drop(zone, [b]);
+      await fixture.whenStable();
+
+      expect(host.model().files).toEqual([a]);
+      expect(host.rejections()).toEqual([{ file: b, reason: 'accept' }]);
+      expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
+    });
+
+    it('replaces the current file and previous rejections in single mode', async () => {
+      const { fixture, host, zone, rejectionMeta } = await setup();
+      host.multiple.set(false);
+      await fixture.whenStable();
+      const [a, b, c, d] = [file('a.txt'), file('b.txt'), file('c.txt'), file('d.txt')];
+      drop(zone, [a, b]);
+      await fixture.whenStable();
+      expect(host.rejections()).toEqual([{ file: b, reason: 'maxFiles' }]);
+
+      drop(zone, [c, d]);
+      await fixture.whenStable();
+      expect(host.model().files).toEqual([c]);
+      expect(host.rejections()).toEqual([{ file: d, reason: 'maxFiles' }]);
+      expect(rejectionMeta()).toHaveLength(1);
     });
 
     it('keeps the current file and its status when it is selected again in single mode', async () => {
@@ -512,81 +552,67 @@ describe('DcFileUpload', () => {
       expect(errors()).toEqual([]);
     });
 
-    describe('including a rejected file', () => {
-      const setupWithRejection = async () => {
-        const context = await setup();
-        const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
-        drop(context.zone, [a, b, c]);
-        await context.fixture.whenStable();
-        const includeButton = () =>
-          context.el.querySelector<HTMLButtonElement>(
-            'dc-file-upload-item[rejected] .dc-file-upload-item__action[aria-label^="Include"]',
-          );
-        const removeSelected = async (index: number) => {
-          context.el
-            .querySelectorAll<HTMLButtonElement>(
-              'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
-            )
-            [index].click();
-          await context.fixture.whenStable();
-        };
-        return { ...context, a, b, c, includeButton, removeSelected };
+    describe('partition', () => {
+      const removeSelected = async (
+        el: HTMLElement,
+        fixture: { whenStable: () => Promise<void> },
+        index: number,
+      ) => {
+        el.querySelectorAll<HTMLButtonElement>(
+          'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
+        )[index].click();
+        await fixture.whenStable();
       };
 
-      it('offers it once a slot is free and moves the file into the selection', async () => {
-        const { fixture, host, zone, c, a, includeButton, removeSelected, rejectionMeta } =
-          await setupWithRejection();
-        expect(includeButton()).toBeNull();
-
-        await removeSelected(1);
-        expect(rejectionMeta()).toHaveLength(1);
-        expect(includeButton()?.getAttribute('aria-label')).toBe('Include c.txt');
-
-        includeButton()!.click();
+      it('lets the next valid candidate in when a file is removed', async () => {
+        const { fixture, host, el, zone, rejectionMeta } = await setup();
+        const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
+        drop(zone, [a, b, c]);
         await fixture.whenStable();
+        expect(rejectionMeta()).toHaveLength(1);
 
+        await removeSelected(el, fixture, 1);
         expect(host.model().files).toEqual([a, c]);
         expect(rejectionMeta()).toEqual([]);
         expect(document.activeElement).toBe(zone);
       });
 
-      it('keeps the other rejections', async () => {
+      it('skips candidates that do not match the constraints', async () => {
         const { fixture, host, el, zone, rejectionMeta } = await setup();
         host.accept.set('.txt');
         await fixture.whenStable();
-        const [a, b, c, d] = [file('a.txt'), file('b.txt'), file('c.txt'), file('d.pdf')];
+        const [a, b, c, d] = [file('a.txt'), file('b.txt'), file('d.pdf'), file('c.txt')];
         drop(zone, [a, b, c, d]);
         await fixture.whenStable();
         expect(rejectionMeta()).toHaveLength(2);
 
-        el.querySelectorAll<HTMLButtonElement>(
-          'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
-        )[1].click();
-        await fixture.whenStable();
-        // Only c.txt (file limit) can be included, not d.pdf (format).
-        const includeButtons = el.querySelectorAll<HTMLButtonElement>(
-          '.dc-file-upload-item__action[aria-label^="Include"]',
-        );
-        expect(includeButtons).toHaveLength(1);
-        includeButtons[0].click();
-        await fixture.whenStable();
-
-        expect(host.model().files).toEqual([a, c]);
-        expect(rejectionMeta()).toEqual([expect.stringContaining('format')]);
+        await removeSelected(el, fixture, 1);
+        expect(host.model().files).toEqual([a, d]);
+        expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
       });
 
-      it('is not offered when the file no longer matches the current constraints', async () => {
-        const { fixture, host, includeButton, removeSelected } = await setupWithRejection();
-        await removeSelected(1);
-        expect(includeButton()).not.toBeNull();
-
-        host.accept.set('image/*');
+      it('moves files out of the value and back when accept changes', async () => {
+        const { fixture, host, el, zone, rejectionMeta } = await setup();
+        const [a, b] = [file('a.txt'), file('b.pdf', 'application/pdf')];
+        drop(zone, [a, b]);
         await fixture.whenStable();
-        expect(includeButton()).toBeNull();
+
+        host.accept.set('.pdf');
+        await fixture.whenStable();
+        expect(host.model().files).toEqual([b]);
+        expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
+        expect(el.querySelector('dc-file-upload-item[rejected]')!.classList).toContain(
+          'dc-status--danger',
+        );
+
+        host.accept.set('');
+        await fixture.whenStable();
+        expect(host.model().files).toEqual([a, b]);
+        expect(rejectionMeta()).toEqual([]);
       });
 
       it('updates the displayed reason when the constraints change', async () => {
-        const { fixture, host, el, zone, rejectionMeta } = await setup();
+        const { fixture, host, zone, rejectionMeta } = await setup();
         const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
         drop(zone, [a, b, c]);
         await fixture.whenStable();
@@ -594,65 +620,84 @@ describe('DcFileUpload', () => {
 
         host.accept.set('.pdf');
         await fixture.whenStable();
-        expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
+        expect(host.model().files).toEqual([]);
+        expect(rejectionMeta()).toEqual(
+          Array(3).fill(expect.stringContaining('File format not accepted')),
+        );
 
         host.accept.set('');
-        el.querySelectorAll<HTMLButtonElement>(
-          'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
-        )[1].click();
         await fixture.whenStable();
-        expect(rejectionMeta()).toEqual([expect.stringContaining('Can be included')]);
-        expect(el.querySelector('dc-file-upload-item[rejected]')!.classList).not.toContain(
-          'dc-status--danger',
-        );
+        expect(host.model().files).toEqual([a, b]);
+        expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 2 files reached')]);
       });
 
-      it('is offered for a format rejection once accept is relaxed', async () => {
-        const { fixture, host, zone, el, rejectionMeta } = await setup();
-        host.accept.set('.txt');
-        await fixture.whenStable();
-        const pdf = file('a.pdf');
-        drop(zone, [pdf]);
-        await fixture.whenStable();
-        const includeButton = () =>
-          el.querySelector<HTMLButtonElement>(
-            'dc-file-upload-item[rejected] .dc-file-upload-item__action[aria-label^="Include"]',
-          );
-        expect(includeButton()).toBeNull();
-
-        host.accept.set('.txt,.pdf');
-        await fixture.whenStable();
-        includeButton()!.click();
-        await fixture.whenStable();
-
-        expect(host.model().files).toEqual([pdf]);
-        expect(rejectionMeta()).toEqual([]);
-      });
-
-      it('is offered in single mode only once the selected file is removed', async () => {
-        const { fixture, host, zone, el, rejectionMeta } = await setup();
+      it('lets the rejected file in once the selected file is removed in single mode', async () => {
+        const { fixture, host, el, zone, rejectionMeta } = await setup();
         host.multiple.set(false);
         await fixture.whenStable();
         const [a, b] = [file('a.txt'), file('b.txt')];
         drop(zone, [a, b]);
         await fixture.whenStable();
-        const includeButton = () =>
-          el.querySelector<HTMLButtonElement>(
-            'dc-file-upload-item[rejected] .dc-file-upload-item__action[aria-label^="Include"]',
-          );
         expect(rejectionMeta()).toHaveLength(1);
-        // A file is selected: including b.txt would replace it, which is not an inclusion.
-        expect(includeButton()).toBeNull();
 
-        el.querySelector<HTMLButtonElement>(
-          'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
-        )!.click();
-        await fixture.whenStable();
-        includeButton()!.click();
-        await fixture.whenStable();
-
+        await removeSelected(el, fixture, 0);
         expect(host.model().files).toEqual([b]);
         expect(rejectionMeta()).toEqual([]);
+      });
+
+      it('emits rejected for user selections only, not for constraint changes', async () => {
+        const { fixture, host, upload, zone } = await setup();
+        const rejected = vi.spyOn(upload.rejected, 'emit');
+        const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
+        drop(zone, [a, b]);
+        await fixture.whenStable();
+        expect(rejected).not.toHaveBeenCalled();
+
+        host.maxLength.set(1);
+        host.accept.set('.pdf');
+        await fixture.whenStable();
+        expect(rejected).not.toHaveBeenCalled();
+
+        host.accept.set('');
+        host.maxLength.set(undefined);
+        await fixture.whenStable();
+        drop(zone, [a, c]);
+        await fixture.whenStable();
+        // a.txt is already listed: only the new file counts, and it is accepted.
+        expect(rejected).not.toHaveBeenCalled();
+        expect(host.model().files).toEqual([a, b, c]);
+      });
+
+      it('ignores a re-selected file already listed, even when rejected', async () => {
+        const { fixture, host, zone, rejectionMeta } = await setup();
+        host.accept.set('.pdf');
+        await fixture.whenStable();
+        const a = file('a.txt');
+        drop(zone, [a]);
+        await fixture.whenStable();
+        expect(host.rejections()).toEqual([{ file: a, reason: 'accept' }]);
+        host.rejections.set([]);
+
+        drop(zone, [new File(['content'], a.name, { type: a.type, lastModified: a.lastModified })]);
+        await fixture.whenStable();
+        expect(host.rejections()).toEqual([]);
+        expect(rejectionMeta()).toHaveLength(1);
+      });
+
+      it('replaces the candidates and corrects an external value violating the constraints', async () => {
+        const { fixture, host, zone, names, rejectionMeta } = await setup();
+        host.accept.set('.txt');
+        await fixture.whenStable();
+        drop(zone, [file('x.pdf', 'application/pdf')]);
+        await fixture.whenStable();
+        expect(rejectionMeta()).toHaveLength(1);
+
+        const [a, b, c] = [file('a.txt'), file('b.pdf', 'application/pdf'), file('c.txt')];
+        host.model.set({ files: [a, b, c, a] });
+        await fixture.whenStable();
+        expect(host.model().files).toEqual([a, c]);
+        expect(names()).toEqual(['a.txt', 'c.txt', 'b.pdf']);
+        expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
       });
     });
 
@@ -683,27 +728,28 @@ describe('DcFileUpload', () => {
     });
 
     it.each([true, false])(
-      'still removes files at limit zero and focuses the zone (multiple=%s)',
+      'rejects every file at limit zero, and dismissing one focuses the zone (multiple=%s)',
       async (multiple) => {
-        const { fixture, host, el, zone, browse, input, fileDrop, names, hints } = await setup();
+        const { fixture, host, el, zone, browse, input, fileDrop, names, hints, rejectionMeta } =
+          await setup();
         host.multiple.set(multiple);
         host.model.set({ files: [file('a.txt')] });
         host.maxLength.set(0);
         await fixture.whenStable();
+        expect(host.model().files).toEqual([]);
+        expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 0 files reached')]);
         const focus = vi.spyOn(zone, 'focus');
         const remove = el.querySelector<HTMLButtonElement>(
           '.dc-file-upload-item__action[aria-label^="Remove"]',
         )!;
-        expect(remove.disabled).toBe(false);
         expect(browse.disabled).toBe(true);
 
         remove.click();
         expect(focus).not.toHaveBeenCalled();
         await fixture.whenStable();
 
-        expect(host.model().files).toEqual([]);
         expect(names()).toEqual([]);
-        expect(host.uploadForm.files().touched()).toBe(true);
+        expect(host.uploadForm.files().touched()).toBe(false);
         expect(browse.disabled).toBe(true);
         expect(input.disabled).toBe(true);
         expect(fileDrop.disabled()).toBe(true);
@@ -722,16 +768,18 @@ describe('DcFileUpload', () => {
       const focus = vi.spyOn(zone, 'focus');
 
       el.querySelector<HTMLButtonElement>(
-        '.dc-file-upload-item__action[aria-label^="Remove"]',
+        'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
       )!.click();
       await fixture.whenStable();
+      // b.txt takes the free slot: the limit is still reached.
       expect(names()).toEqual(['b.txt']);
+      expect(host.model().files.map((f) => f.name)).toEqual(['b.txt']);
       expect(browse.disabled).toBe(true);
       expect(focus).toHaveBeenCalledOnce();
       expect(document.activeElement).toBe(zone);
 
       el.querySelector<HTMLButtonElement>(
-        '.dc-file-upload-item__action[aria-label^="Remove"]',
+        'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
       )!.click();
       await fixture.whenStable();
       expect(names()).toEqual([]);
@@ -740,7 +788,7 @@ describe('DcFileUpload', () => {
     });
 
     it('focuses the zone even if the limit becomes zero before the removal renders', async () => {
-      const { fixture, host, el, zone, browse } = await setup();
+      const { fixture, host, el, zone, browse, rejectionMeta } = await setup();
       drop(zone, [file('a.txt'), file('b.txt')]);
       await fixture.whenStable();
 
@@ -750,7 +798,8 @@ describe('DcFileUpload', () => {
       host.maxLength.set(0);
       await fixture.whenStable();
 
-      expect(host.model().files.map((f) => f.name)).toEqual(['b.txt']);
+      expect(host.model().files).toEqual([]);
+      expect(rejectionMeta()).toHaveLength(1);
       expect(browse.disabled).toBe(true);
       expect(document.activeElement).toBe(zone);
     });
@@ -855,10 +904,11 @@ describe('DcFileUpload', () => {
       expect(modes).toEqual(['indeterminate', 'determinate']);
     });
 
-    it('prevents removing files being uploaded or uploaded, but not failed ones', async () => {
+    it('allows removal whatever the upload status: the app locks the field', async () => {
       const { fixture, host, el, zone } = await setup();
-      const [a, b] = [file('a.txt'), file('b.txt')];
-      drop(zone, [a, b]);
+      const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
+      drop(zone, [a, b, c]);
+      host.maxLength.set(3);
       await fixture.whenStable();
       const removable = () =>
         Array.from(el.querySelectorAll('.dc-file-upload-item')).map(
@@ -868,24 +918,13 @@ describe('DcFileUpload', () => {
       host.status.set(
         new Map([
           [a, { uploading: true }],
-          [b, { progress: 50 }],
+          [b, { done: true }],
+          [c, { error: 'Server error' }],
         ]),
       );
       await fixture.whenStable();
-      expect(removable()).toEqual([false, false]);
-
-      host.status.set(
-        new Map([
-          [a, { error: 'Server error' }],
-          [b, { progress: 100, done: true }],
-        ]),
-      );
-      await fixture.whenStable();
-      expect(removable()).toEqual([true, false]);
-
-      host.status.set(new Map([[b, { done: true, error: 'Server error' }]]));
-      await fixture.whenStable();
-      expect(removable()).toEqual([true, true]);
+      expect(host.model().files).toEqual([a, b, c]);
+      expect(removable()).toEqual([true, true, true]);
     });
 
     it('updates labels when the intl signal changes', async () => {
@@ -1066,7 +1105,7 @@ describe('DcFileUpload', () => {
 
         expect(upload.value()).toEqual([]);
         expect(announce).toHaveBeenCalledExactlyOnceWith(
-          'a.txt: File format not accepted. b.pdf: File format not accepted',
+          'a.txt rejected: file format not accepted. b.pdf rejected: file format not accepted',
           'polite',
         );
         expect(describedIds()).toEqual([hintId]);
@@ -1084,7 +1123,7 @@ describe('DcFileUpload', () => {
 
       expect(upload.value()).toEqual([a]);
       expect(announce).toHaveBeenCalledExactlyOnceWith(
-        '1 file added. b.txt: File format not accepted. c.png: Limit of 1 file reached',
+        '1 file added. b.txt rejected: file format not accepted. c.png rejected: limit of 1 file reached',
         'polite',
       );
     });
@@ -1101,12 +1140,68 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
 
       expect(announce).toHaveBeenCalledExactlyOnceWith(
-        'a.txt: Trop volumineux (max 0 byte)',
+        'a.txt rejected: trop volumineux (max 0 byte)',
         'polite',
       );
     });
 
-    it('announces the same rejected file again on each selection', async () => {
+    it('announces a removal and the candidate entering in its place', async () => {
+      const { fixture, el, zone, announce } = await setup();
+      fixture.componentRef.setInput('maxLength', 1);
+      await fixture.whenStable();
+      drop(zone, [file('a.txt'), file('b.txt')]);
+      await fixture.whenStable();
+      announce.mockClear();
+
+      el.querySelector<HTMLButtonElement>(
+        'dc-file-upload-item:not([rejected]) .dc-file-upload-item__action[aria-label^="Remove"]',
+      )!.click();
+      await fixture.whenStable();
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith('a.txt removed. 1 file added', 'polite');
+    });
+
+    it('announces a dismissed rejection as removed', async () => {
+      const { fixture, el, zone, announce } = await setup();
+      fixture.componentRef.setInput('accept', 'image/*');
+      await fixture.whenStable();
+      drop(zone, [file('a.txt')]);
+      await fixture.whenStable();
+      announce.mockClear();
+
+      el.querySelector<HTMLButtonElement>(
+        'dc-file-upload-item[rejected] .dc-file-upload-item__action',
+      )!.click();
+      await fixture.whenStable();
+
+      expect(announce).toHaveBeenCalledExactlyOnceWith('a.txt removed', 'polite');
+    });
+
+    it('announces files moved in and out by constraint changes', async () => {
+      const { fixture, zone, announce } = await setup();
+      drop(zone, [file('a.txt'), file('b.pdf', 'application/pdf'), file('c.txt')]);
+      await fixture.whenStable();
+      announce.mockClear();
+
+      fixture.componentRef.setInput('accept', '.txt');
+      await fixture.whenStable();
+      expect(announce).toHaveBeenLastCalledWith(
+        'b.pdf removed: file format not accepted',
+        'polite',
+      );
+
+      fixture.componentRef.setInput('maxLength', 1);
+      await fixture.whenStable();
+      expect(announce).toHaveBeenLastCalledWith('c.txt removed: limit of 1 file reached', 'polite');
+
+      fixture.componentRef.setInput('accept', '');
+      fixture.componentRef.setInput('maxLength', undefined);
+      await fixture.whenStable();
+      expect(announce).toHaveBeenLastCalledWith('2 files added', 'polite');
+      expect(announce).toHaveBeenCalledTimes(3);
+    });
+
+    it('does not announce a re-selected file already rejected', async () => {
       const { fixture, zone, announce } = await setup();
       fixture.componentRef.setInput('accept', 'image/*');
       await fixture.whenStable();
@@ -1116,10 +1211,7 @@ describe('DcFileUpload', () => {
       drop(zone, [rejected]);
       await fixture.whenStable();
 
-      expect(announce.mock.calls).toEqual([
-        ['a.txt: File format not accepted', 'polite'],
-        ['a.txt: File format not accepted', 'polite'],
-      ]);
+      expect(announce.mock.calls).toEqual([['a.txt rejected: file format not accepted', 'polite']]);
     });
 
     it('does not announce a silently ignored duplicate', async () => {
@@ -1131,6 +1223,22 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
 
       expect(upload.value()).toEqual([a]);
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('does not announce external value writes, even when corrected', async () => {
+      const { fixture, upload, el, announce } = await setup();
+      fixture.componentRef.setInput('maxLength', 1);
+      await fixture.whenStable();
+      const [a, b] = [file('a.txt'), file('b.txt')];
+      upload.value.set([a, b]);
+      await fixture.whenStable();
+      expect(upload.value()).toEqual([a]);
+      expect(el.querySelectorAll('dc-file-upload-item[rejected]')).toHaveLength(1);
+
+      upload.value.set([]);
+      await fixture.whenStable();
+      expect(el.querySelectorAll('dc-file-upload-item')).toHaveLength(0);
       expect(announce).not.toHaveBeenCalled();
     });
 
@@ -1172,79 +1280,6 @@ describe('DcFileUpload', () => {
     });
   });
 
-  describe('selected files and changing constraints', () => {
-    it('flags selected files that no longer match accept, until it matches again', async () => {
-      const fixture = TestBed.createComponent(SignalFormsHost);
-      await fixture.whenStable();
-      const el: HTMLElement = fixture.nativeElement;
-      const host = fixture.componentInstance;
-      const meta = () =>
-        Array.from(
-          el.querySelectorAll('dc-file-upload-item:not([rejected]) .dc-file-upload-item__meta'),
-        ).map((n) => n.textContent?.trim());
-      const a = file('a.txt');
-      drop(el.querySelector<HTMLElement>('.dc-file-upload__zone')!, [a]);
-      await fixture.whenStable();
-      expect(meta()).toEqual([expect.not.stringContaining('File format not accepted')]);
-
-      host.accept.set('.pdf');
-      await fixture.whenStable();
-      expect(host.model().files).toEqual([a]);
-      expect(meta()).toEqual([expect.stringContaining('File format not accepted')]);
-      expect(el.querySelector('dc-file-upload-item:not([rejected])')!.classList).toContain(
-        'dc-status--danger',
-      );
-
-      host.accept.set('');
-      await fixture.whenStable();
-      expect(meta()).toEqual([expect.not.stringContaining('File format not accepted')]);
-    });
-
-    it('shows the constraint error instead of an upload error or an empty status', async () => {
-      const fixture = TestBed.createComponent(SignalFormsHost);
-      await fixture.whenStable();
-      const el: HTMLElement = fixture.nativeElement;
-      const host = fixture.componentInstance;
-      const [a, b] = [file('a.txt'), file('b.txt')];
-      drop(el.querySelector<HTMLElement>('.dc-file-upload__zone')!, [a, b]);
-      host.status.set(
-        new Map([
-          [a, { error: 'Server error' }],
-          [b, {}],
-        ]),
-      );
-      host.accept.set('.pdf');
-      await fixture.whenStable();
-
-      const items = Array.from(el.querySelectorAll('dc-file-upload-item:not([rejected])'));
-      expect(items.map((item) => item.textContent)).toEqual([
-        expect.stringContaining('File format not accepted'),
-        expect.stringContaining('File format not accepted'),
-      ]);
-      expect(items[0].textContent).not.toContain('Server error');
-
-      host.accept.set('');
-      await fixture.whenStable();
-      expect(items[0].textContent).toContain('Server error');
-    });
-
-    it("gives precedence to the app's upload status", async () => {
-      const fixture = TestBed.createComponent(SignalFormsHost);
-      await fixture.whenStable();
-      const el: HTMLElement = fixture.nativeElement;
-      const host = fixture.componentInstance;
-      const a = file('a.txt');
-      drop(el.querySelector<HTMLElement>('.dc-file-upload__zone')!, [a]);
-      host.status.set(new Map([[a, { done: true }]]));
-      host.accept.set('.pdf');
-      await fixture.whenStable();
-
-      const item = el.querySelector('dc-file-upload-item:not([rejected])')!;
-      expect(item.textContent).toContain('Uploaded');
-      expect(item.textContent).not.toContain('File format not accepted');
-    });
-  });
-
   describe('with ReactiveForms', () => {
     it('keeps rejections after its own updates and clears them on an external reset', async () => {
       const fixture = TestBed.createComponent(LimitedReactiveFormsHost);
@@ -1262,6 +1297,19 @@ describe('DcFileUpload', () => {
       control.reset([]);
       await fixture.whenStable();
       expect(rejected()).toBe(0);
+    });
+
+    it('corrects an external value exceeding the limit', async () => {
+      const fixture = TestBed.createComponent(LimitedReactiveFormsHost);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const { control } = fixture.componentInstance;
+
+      const [a, b] = [file('a.txt'), file('b.txt')];
+      control.setValue([a, b]);
+      await fixture.whenStable();
+      expect(control.value).toEqual([a]);
+      expect(el.querySelectorAll('dc-file-upload-item[rejected]')).toHaveLength(1);
     });
 
     it('syncs the value both ways and follows the disabled state', async () => {

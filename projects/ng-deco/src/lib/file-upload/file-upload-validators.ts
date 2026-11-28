@@ -14,14 +14,18 @@ type DcMaybeLogic<TValue, TReturn, TPathKind extends PathKind> =
   TReturn | LogicFn<TValue, TReturn, TPathKind>;
 
 /**
- * Signal Forms rule making the field invalid while a selected file does not match `accept` or
- * `maxFileSize`, including after these constraints change. Pass the same values as the
- * component's inputs, as functions when they can change.
+ * Optional Signal Forms rule making the field invalid while a file does not match `accept` or
+ * `maxFileSize`. Pass the same values as the component's inputs, as functions when they can
+ * change.
  *
- * The component filters incoming files and flags selected files that no longer match, but
- * a `FormValueControl` can't make its form invalid: this rule keeps the form in line with
- * what the component displays. Use the built-in `maxLength()` rule for the file count (unlike
- * `dcFileUploadValidator()`, which also checks it, as Reactive Forms has no such rule).
+ * Not needed while the component is rendered: it corrects the value after each change of the
+ * value or the constraints, so the rule would never report an error. Add it when the form can
+ * be validated without that correction: the component is not rendered (multi-step forms, hidden
+ * tabs, `@defer` blocks, model written elsewhere), the value or a constraint changes and the form
+ * is submitted in the same synchronous handler, or the schema must be correct on its own (e.g.
+ * unit tests without DOM). Use the built-in `maxLength()` rule for the file count (unlike
+ * `dcFileUploadValidator()`, which also checks it, as Reactive Forms has no such rule); keep it
+ * in any case, as the component reads its limit from it.
  *
  * @param path Path of the `File[]` field.
  * @param constraints File types, maximum size in bytes and error message, fixed or computed.
@@ -29,10 +33,11 @@ type DcMaybeLogic<TValue, TReturn, TPathKind extends PathKind> =
  * @example
  * ```ts
  * import { form, maxLength } from '@angular/forms/signals';
- * import { dcValidateFileUpload } from '../file-upload';
+ * import { dcValidateFileUpload } from '@jcdfr/ng-deco/file-upload';
  *
  * readonly accept = signal('image/*,.pdf');
- * readonly uploadForm = form(this.model, (path) => {
+ * // Multi-step form: the files step is not rendered when the summary step submits.
+ * readonly wizardForm = form(this.model, (path) => {
  *   dcValidateFileUpload(path.files, {
  *     accept: () => this.accept(),
  *     maxFileSize: 5_000_000,
@@ -69,9 +74,9 @@ export const dcValidateFileUpload = <
 /**
  * Creates a Reactive Forms validator that reports file constraint violations under `dcFileUpload`.
  *
- * Use with controls whose value is a file array or `null`, especially to validate files set
- * programmatically: the file picker filters user selections but does not revalidate values
- * supplied by the app. The returned validator wraps the framework-independent result in
+ * Use with controls whose value is a file array or `null`. The rendered file picker corrects its
+ * value, but the control can be validated while the picker is not rendered (multi-step forms,
+ * hidden tabs, value set elsewhere). The returned validator wraps the framework-independent result in
  * `{ dcFileUpload: errors }` and returns `null` when valid, without filtering the control value.
  *
  * This validator does not require a file or infer a count limit from the component's
@@ -83,7 +88,7 @@ export const dcValidateFileUpload = <
  * @example
  * ```ts
  * import { FormControl } from '@angular/forms';
- * import { dcFileUploadValidator } from '../file-upload';
+ * import { dcFileUploadValidator } from '@jcdfr/ng-deco/file-upload';
  *
  * const filesControl = new FormControl<File[]>([], {
  *   nonNullable: true,

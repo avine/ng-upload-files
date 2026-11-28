@@ -1,3 +1,4 @@
+import { _lowerFirst } from '../_intl.utils';
 import type { DcIntlConfig } from '../intl-config';
 import type { provideDcIntl } from '../intl-provider'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
@@ -14,7 +15,7 @@ import type { provideDcIntl } from '../intl-provider'; // eslint-disable-line @t
  * Configure English labels for a fixed application locale.
  * ```ts
  * import { LOCALE_ID, type ApplicationConfig } from '@angular/core';
- * import { DC_INTL_CONFIG_EN, provideDcIntl } from '../intl';
+ * import { DC_INTL_CONFIG_EN, provideDcIntl } from '@jcdfr/ng-deco/intl';
  *
  * export const appConfig: ApplicationConfig = {
  *   providers: [
@@ -77,14 +78,14 @@ export const DC_INTL_CONFIG_EN: DcIntlConfig = {
     maxFiles: (max) => (max === 1 ? '1 file max' : `${max} files max`),
     maxFilesReached: 'File limit reached',
     remove: (fileName) => `Remove ${fileName}`,
-    include: (fileName) => `Include ${fileName}`,
-    includable: 'Can be included',
     uploaded: 'Uploaded',
     rejectedAccept: 'File format not accepted',
     rejectedMaxFileSize: (maxSize) => `File is too large (max ${maxSize})`,
     rejectedMaxFiles: (max) => `Limit of ${max} file${max === 1 ? '' : 's'} reached`,
     filesAdded: (count) => (count === 1 ? '1 file added' : `${count} files added`),
     fileRemoved: (fileName) => `${fileName} removed`,
+    fileRejected: (fileName, reason) => `${fileName} rejected: ${_lowerFirst(reason, 'en')}`,
+    fileExcluded: (fileName, reason) => `${fileName} removed: ${_lowerFirst(reason, 'en')}`,
   },
 
   focusContent: {

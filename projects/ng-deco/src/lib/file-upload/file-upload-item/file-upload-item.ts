@@ -73,9 +73,6 @@ export class DcFileUploadItem {
    */
   status = input<DcFileUploadStatus>();
 
-  /** Neutral note shown when the status has neither an error nor `done`; unset by default. */
-  hint = input<string>();
-
   /** Uses rejection icons instead of ordinary file and error icons; false by default. */
   rejected = input(false, { transform: booleanAttribute });
 
@@ -84,12 +81,6 @@ export class DcFileUploadItem {
 
   /** Emits when the removal button is activated without changing file metadata or status. */
   remove = output<void>();
-
-  /** Shows the include button, which moves a rejected file into the selection; false by default. */
-  canInclude = input(false, { transform: booleanAttribute });
-
-  /** Emits when the include button is activated. */
-  include = output<void>();
 
   protected formatSize(bytes: number): string {
     // THIS IS TRICKY: in case `localeId` is an instance of `DcLocaleId` class, we need to explicitly call `.toString()`

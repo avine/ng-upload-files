@@ -69,15 +69,18 @@ export default class FileUpload {
     minLength(path.files, 1, { message: 'Add at least one file' });
     // maxFiles, disabled and readonly come from the schema: the component reads them from the field.
     maxLength(path.files, () => this.state.maxFiles());
-    // Keeps the form in line with the component when accept or maxFileSize change.
+    // Useless here, kept to show how to use it: the component is always rendered and corrects
+    // the value itself when accept or maxFileSize change, so this rule never reports an error.
+    // It is needed when the form can be validated without the rendered component: multi-step
+    // forms, hidden tabs (@if), @defer blocks, model written elsewhere.
     dcValidateFileUpload(path.files, {
       accept: () => this.state.accept(),
       maxFileSize: () => this.state.maxFileSize(),
-      message: 'Some files no longer match the accepted formats or size',
+      message: 'Some files do not match the accepted formats or size',
     });
-    disabled(path.files, () => this.state.disabled());
+    disabled(path.files, { when: () => this.state.disabled() });
     // The field is locked while uploading: files and statuses stay visible, actions are hidden.
-    readonly(path.files, () => this.state.readonly() || this.uploading());
+    readonly(path.files, { when: () => this.state.readonly() || this.uploading() });
   });
 
   protected fileNames() {
