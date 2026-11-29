@@ -47,8 +47,13 @@ export class DcFileDrop {
   /** Emits a nonempty array of dropped or pasted files when enabled, without filtering. */
   readonly received = output<File[]>({ alias: 'dcFileDropReceived' });
 
-  /** Tracks active file drags across nested elements; starts false and resets on file drop. */
-  readonly dragging = signal(false);
+  private readonly isDragging = signal(false);
+
+  /**
+   * Tracks active file drags across nested elements; starts false and resets on file drop.
+   * Read-only: the directive alone updates it from drag events.
+   */
+  readonly dragging = this.isDragging.asReadonly();
 
   /** dragenter/dragleave fire for every child element: a counter avoids flickering. */
   private dragDepth = 0;
@@ -59,7 +64,7 @@ export class DcFileDrop {
     }
     event.preventDefault();
     this.dragDepth++;
-    this.dragging.set(true);
+    this.isDragging.set(true);
   }
 
   protected onDragOver(event: DragEvent): void {
@@ -82,7 +87,7 @@ export class DcFileDrop {
     }
     this.dragDepth = Math.max(0, this.dragDepth - 1);
     if (this.dragDepth === 0) {
-      this.dragging.set(false);
+      this.isDragging.set(false);
     }
   }
 
@@ -92,7 +97,7 @@ export class DcFileDrop {
     }
     event.preventDefault();
     this.dragDepth = 0;
-    this.dragging.set(false);
+    this.isDragging.set(false);
 
     if (this.disabled()) {
       return;

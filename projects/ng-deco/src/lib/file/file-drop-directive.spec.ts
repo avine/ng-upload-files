@@ -1,5 +1,6 @@
-import { Component, signal } from '@angular/core';
+import { Component, isSignal, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { DcFileDrop } from './file-drop-directive';
 
 function dragEvent(type: string, files: File[] = [], types = ['Files']): Event {
@@ -51,6 +52,13 @@ describe('DcFileDrop', () => {
     child.dispatchEvent(dragEvent('dragleave'));
     await fixture.whenStable();
     expect(dragging()).toBe('false');
+  });
+
+  it('exposes the dragging state as read-only', async () => {
+    const { fixture } = await setup();
+    const drop = fixture.debugElement.query(By.directive(DcFileDrop)).injector.get(DcFileDrop);
+    expect(isSignal(drop.dragging)).toBe(true);
+    expect('set' in drop.dragging).toBe(false);
   });
 
   it('ignores drags without files', async () => {
