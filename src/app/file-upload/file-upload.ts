@@ -1,14 +1,6 @@
 import { JsonPipe } from '@angular/common';
 import { Component, signal, ViewEncapsulation } from '@angular/core';
-import {
-  disabled,
-  form,
-  FormField,
-  maxLength,
-  minLength,
-  readonly,
-  required,
-} from '@angular/forms/signals';
+import { disabled, form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { DcDemoModule, dcDemoProp } from 'ng-deco';
 import {
@@ -17,6 +9,7 @@ import {
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
   dcValidateFileUpload,
+  dcValidateFileUploadRequired,
 } from 'ng-deco';
 import { DcTileModule } from 'ng-deco';
 
@@ -64,9 +57,8 @@ export default class FileUpload {
   model = signal<{ files: File[] }>({ files: [] });
 
   demoForm = form(this.model, (path) => {
-    // required() doesn't treat [] as empty in Signal Forms: minLength(1) carries the error.
-    required(path.files);
-    minLength(path.files, 1, { message: 'Add at least one file' });
+    // Required marker and error: Signal Forms' required() alone doesn't treat [] as empty.
+    dcValidateFileUploadRequired(path.files, { message: 'Add at least one file' });
     // maxFiles, disabled and readonly come from the schema: the component reads them from the field.
     maxLength(path.files, () => this.state.maxFiles());
     // Useless here, kept to show how to use it: the component is always rendered and corrects

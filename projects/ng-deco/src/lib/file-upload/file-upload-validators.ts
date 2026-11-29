@@ -1,6 +1,9 @@
 import type { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import {
+  required,
+  requiredError,
   validate,
+  type FieldContext,
   type LogicFn,
   type PathKind,
   type SchemaPath,
@@ -12,6 +15,56 @@ import { dcFileUploadViolations } from './file-upload-violations';
 /** A constraint value, either fixed or read from the field context (e.g. another field or a signal). */
 type DcMaybeLogic<TValue, TReturn, TPathKind extends PathKind> =
   TReturn | LogicFn<TValue, TReturn, TPathKind>;
+
+/** Reads a fixed or computed constraint value. */
+const _readLogic = <TValue, TReturn, TPathKind extends PathKind>(
+  option: DcMaybeLogic<TValue, TReturn, TPathKind>,
+  ctx: FieldContext<TValue, TPathKind>,
+): TReturn =>
+  typeof option === 'function' ? (option as LogicFn<TValue, TReturn, TPathKind>)(ctx) : option;
+
+/**
+ * Signal Forms rule making a file field required: it gets the required marker and a `required`
+ * error while its list is empty.
+ *
+ * Signal Forms' `required()` does not treat an empty array as empty (only `null`, `undefined`,
+ * `''`, `false` and `NaN`): alone, it shows the required marker but never reports an error for
+ * `[]`. This rule calls `required()` for the marker and adds the missing check. Reactive Forms
+ * doesn't need it: `Validators.required` already treats `[]` as empty.
+ *
+ * @param path Path of the `File[]` field.
+ * @param options Error message, fixed or computed, and an optional `when` condition applied to
+ * both the marker and the error.
+ *
+ * @example
+ * ```ts
+ * import { form } from '@angular/forms/signals';
+ * import { dcValidateFileUploadRequired } from '@jcdfr/ng-deco/file-upload';
+ *
+ * readonly uploadForm = form(this.model, (path) => {
+ *   dcValidateFileUploadRequired(path.files, { message: 'Add at least one file' });
+ * });
+ * ```
+ */
+export const dcValidateFileUploadRequired = <
+  TValue extends readonly File[],
+  TPathKind extends PathKind = PathKind.Root,
+>(
+  path: SchemaPath<TValue, SchemaPathRules.Supported, TPathKind>,
+  options: {
+    message?: DcMaybeLogic<TValue, string, TPathKind>;
+    when?: NoInfer<LogicFn<TValue, boolean, TPathKind>>;
+  } = {},
+): void => {
+  const { message, when } = options;
+  // Required marker only: `required()` never fails on `[]`.
+  required(path, when ? { when } : undefined);
+  validate(path, (ctx) =>
+    ctx.value().length || (when && !when(ctx))
+      ? undefined
+      : requiredError({ message: _readLogic(message, ctx) }),
+  );
+};
 
 /**
  * Optional Signal Forms rule making the field invalid while a file does not match `accept` or
@@ -61,13 +114,13 @@ export const dcValidateFileUpload = <
   },
 ): void => {
   validate(path, (ctx) => {
-    const read = <TReturn>(option: DcMaybeLogic<TValue, TReturn, TPathKind>): TReturn =>
-      typeof option === 'function' ? (option as LogicFn<TValue, TReturn, TPathKind>)(ctx) : option;
     const errors = dcFileUploadViolations(ctx.value(), {
-      accept: read(constraints.accept),
-      maxFileSize: read(constraints.maxFileSize),
+      accept: _readLogic(constraints.accept, ctx),
+      maxFileSize: _readLogic(constraints.maxFileSize, ctx),
     });
-    return errors ? { kind: 'dcFileUpload', message: read(constraints.message) } : undefined;
+    return errors
+      ? { kind: 'dcFileUpload', message: _readLogic(constraints.message, ctx) }
+      : undefined;
   });
 };
 

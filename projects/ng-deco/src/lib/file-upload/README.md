@@ -36,6 +36,7 @@ or listen to `(valueChange)`.
 | ---------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
 | `DcFileUpload`                                 | component `dc-file-upload` | `FormValueControl<File[]>`: Signal Forms (`[formField]`) and Reactive Forms (`[formControl]`) |
 | `DcFileUploadItem`                             | component                  | A file's name, size and status, with an optional remove button                                |
+| `dcValidateFileUploadRequired`                 | Signal Forms rule          | Required marker and `required` error for an empty list (`[]`)                                 |
 | `dcValidateFileUpload`                         | Signal Forms rule          | Optional: field invalid while a file doesn't match `accept` / `maxFileSize` (`dcFileUpload`)  |
 | `dcFileUploadValidator`                        | Reactive Forms validator   | Same, plus `maxFiles`, with fixed constraints (`dcFileUpload` error key)                      |
 | `dcFileUploadViolations`                       | function                   | Lists every violation with the offending files, without any form                              |
@@ -47,13 +48,15 @@ live in `@jcdfr/ng-deco/file`.
 ## Usage (Signal Forms)
 
 ```ts
-import { form, maxLength, minLength, required } from '@angular/forms/signals';
-import type { DcFileUploadStatusMap } from '@jcdfr/ng-deco/file-upload';
+import { form, maxLength } from '@angular/forms/signals';
+import {
+  dcValidateFileUploadRequired,
+  type DcFileUploadStatusMap,
+} from '@jcdfr/ng-deco/file-upload';
 
 readonly model = signal({ files: [] as File[] });
 readonly uploadForm = form(this.model, (path) => {
-  required(path.files); // flags the field as required (asterisk)...
-  minLength(path.files, 1, { message: 'Add at least one file' }); // ...minLength carries the error
+  dcValidateFileUploadRequired(path.files, { message: 'Add at least one file' });
   maxLength(path.files, 3); // maximum number of files, read by the component
 });
 readonly status = signal<DcFileUploadStatusMap>(new Map());
@@ -69,8 +72,11 @@ readonly status = signal<DcFileUploadStatusMap>(new Map());
 />
 ```
 
-> Signal Forms' `required()` does not consider `[]` as empty (only `null`, `undefined`, `''`, `false`).
-> Use `minLength(path, 1)` for the actual error.
+> Signal Forms' `required()` does not consider `[]` as empty (only `null`, `undefined`, `''`, `false`,
+> `NaN`): alone, it shows the required marker but never reports an error.
+> `dcValidateFileUploadRequired()` adds the marker and a `required` error for an empty list
+> (`message` and `when` options). Reactive Forms doesn't need it: `Validators.required` treats `[]`
+> as empty.
 
 ## Selection model
 

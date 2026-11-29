@@ -1,15 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpEventType, httpResource } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  form,
-  FormField,
-  FormRoot,
-  maxLength,
-  minLength,
-  readonly,
-  required,
-} from '@angular/forms/signals';
+import { form, FormField, FormRoot, maxLength, readonly } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { catchError, concat, EMPTY, ignoreElements, lastValueFrom, merge, tap, timer } from 'rxjs';
 import {
@@ -18,6 +10,7 @@ import {
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
   DcTileModule,
+  dcValidateFileUploadRequired,
 } from 'ng-deco';
 
 /** Endpoint of `tools/upload-server.mjs`. */
@@ -64,8 +57,7 @@ export default class RealUpload {
   protected uploadForm = form(
     this.model,
     (path) => {
-      required(path.files);
-      minLength(path.files, 1, { message: 'Add at least one file' });
+      dcValidateFileUploadRequired(path.files, { message: 'Add at least one file' });
       maxLength(path.files, 5);
       // Usage contract: the field is locked while uploading.
       readonly(path.files, { when: () => this.uploadForm().submitting() });

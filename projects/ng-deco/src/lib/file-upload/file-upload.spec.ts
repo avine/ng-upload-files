@@ -7,7 +7,7 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { form, FormField, maxLength, minLength, required } from '@angular/forms/signals';
+import { form, FormField, maxLength } from '@angular/forms/signals';
 import { MatIconRegistry } from '@angular/material/icon';
 import { By } from '@angular/platform-browser';
 import { DcFileDrop } from '../file';
@@ -15,6 +15,7 @@ import { DC_FILE_UPLOAD_INTL, DC_INTL_CONFIG_EN } from '../intl';
 import axe from 'axe-core';
 import { DcFileUpload } from './file-upload';
 import type { DcFileUploadRejection, DcFileUploadStatusMap } from './file-upload-types';
+import { dcValidateFileUploadRequired } from './file-upload-validators';
 
 const file = (name: string, type = 'text/plain') => new File(['content'], name, { type });
 
@@ -68,10 +69,7 @@ class SignalFormsHost {
   readonly rejections = signal<DcFileUploadRejection[]>([]);
   readonly model = signal<{ files: File[] }>({ files: [] });
   readonly uploadForm = form(this.model, (path) => {
-    // Signal Forms' required() doesn't treat [] as empty: it only flags the field as required
-    // (asterisk). minLength(1) produces the actual error.
-    required(path.files);
-    minLength(path.files, 1, { message: 'At least one file is required' });
+    dcValidateFileUploadRequired(path.files, { message: 'At least one file is required' });
     maxLength(path.files, () => this.maxLength());
   });
 }
