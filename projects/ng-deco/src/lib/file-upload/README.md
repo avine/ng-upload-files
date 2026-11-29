@@ -18,8 +18,11 @@ separate list.
 1. The user selects files: they wait in the field.
 2. On submit, the app makes the field `readonly` (and locks the form), uploads the files and pushes
    their status through `[fileStatusMap]`.
-3. Uploaded files leave the field for the app's own list (e.g. a table reflecting the server);
-   failed files stay in the field for a retry.
+3. Once every upload is over, uploaded files leave the field for the app's own list (e.g. a table
+   reflecting the server); failed files stay in the field for a retry. The app announces the result
+   (WCAG 4.1.3) with its own mechanism (`LiveAnnouncer`, snack bar…): the component doesn't announce
+   external value writes. The `uploadSummary` formatter of `DC_FILE_UPLOAD_INTL` provides the
+   translated message, e.g. "2 files uploaded, 1 failed".
 4. Once the field is empty, the app resets it so it is neither touched nor invalid, which also
    clears the rejections: `form.files().reset([])` (Signal Forms), `control.reset([])` (Reactive Forms).
 

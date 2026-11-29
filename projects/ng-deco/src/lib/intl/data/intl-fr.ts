@@ -86,6 +86,16 @@ export const DC_INTL_CONFIG_FR: DcIntlConfig = {
     fileRemoved: (fileName) => `${fileName} retiré`,
     fileRejected: (fileName, reason) => `${fileName} refusé : ${_lowerFirst(reason, 'fr')}`,
     fileExcluded: (fileName, reason) => `${fileName} retiré : ${_lowerFirst(reason, 'fr')}`,
+    uploadSummary: (uploaded, failed) => {
+      const done = uploaded === 1 ? '1 fichier envoyé' : `${uploaded} fichiers envoyés`;
+      if (!failed) {
+        return done;
+      }
+      if (uploaded) {
+        return `${done}, ${failed} en échec`;
+      }
+      return failed === 1 ? '1 envoi en échec' : `${failed} envois en échec`;
+    },
   },
 
   focusContent: {

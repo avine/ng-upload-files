@@ -106,6 +106,15 @@ export interface DcFileUploadIntl {
    * @param reason Localized rejection message, as displayed on the file.
    */
   fileExcluded: (fileName: string, reason: string) => string;
+  /**
+   * Formats the result of an upload, e.g. "2 files uploaded, 1 failed". Not used by the
+   * component, which doesn't announce external value writes: the app announces it once every
+   * upload is over, with its own mechanism (`LiveAnnouncer`, snack bar…).
+   *
+   * @param uploaded Number of files uploaded successfully.
+   * @param failed Number of failed uploads.
+   */
+  uploadSummary: (uploaded: number, failed: number) => string;
 }
 
 /**
@@ -151,5 +160,6 @@ export const DC_FILE_UPLOAD_INTL = new InjectionToken('DC_FILE_UPLOAD_INTL', {
       fileRemoved: () => '',
       fileRejected: () => '',
       fileExcluded: () => '',
+      uploadSummary: () => '',
     }),
 });

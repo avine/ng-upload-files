@@ -1,10 +1,12 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, maxLength, readonly } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { concat, ignoreElements, lastValueFrom, merge, tap, timer } from 'rxjs';
+import { ignoreElements, lastValueFrom, merge, tap } from 'rxjs';
 import {
+  DC_FILE_UPLOAD_INTL,
   DcFileUpload,
   DcFileUploadItem,
   type DcFileUploadStatus,
@@ -47,6 +49,10 @@ export default class RealUpload {
 
   private destroyRef = inject(DestroyRef);
 
+  private announcer = inject(LiveAnnouncer);
+
+  private intl = inject(DC_FILE_UPLOAD_INTL);
+
   protected apiUrl = API_URL;
 
   protected statusMap = signal<DcFileUploadStatusMap>(new Map());
@@ -74,11 +80,7 @@ export default class RealUpload {
     this.statusMap.set(new Map(files.map((file) => [file, { state: 'uploading' }])));
 
     await lastValueFrom(
-      concat(
-        merge(...files.map((file) => this.upload(file))),
-        // Leave the success state visible for a moment before moving the files.
-        timer(800).pipe(ignoreElements()),
-      ).pipe(takeUntilDestroyed(this.destroyRef)),
+      merge(...files.map((file) => this.upload(file))).pipe(takeUntilDestroyed(this.destroyRef)),
       { defaultValue: undefined },
     );
 
@@ -101,8 +103,10 @@ export default class RealUpload {
   }
 
   /**
-   * Recommended flow: uploaded files leave the field for the app's own list (reloaded from the
-   * server), failed files stay in the field for a retry, and the field is reset once empty.
+   * Recommended flow, once every upload is over: uploaded files leave the field for the app's own
+   * list (reloaded from the server), failed files stay in the field for a retry, and the field is
+   * reset once empty. The app announces the result: the component doesn't announce external value
+   * writes.
    */
   private completeUpload(files: readonly File[]): void {
     const statusMap = this.statusMap();
@@ -115,5 +119,9 @@ export default class RealUpload {
       this.uploadForm.files().reset([]);
     }
     this.serverFiles.reload();
+    this.announcer.announce(
+      this.intl().uploadSummary(files.length - failed.length, failed.length),
+      'polite',
+    );
   }
 }

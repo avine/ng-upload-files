@@ -1,5 +1,6 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { JsonPipe } from '@angular/common';
-import { Component, signal, ViewEncapsulation } from '@angular/core';
+import { Component, inject, signal, ViewEncapsulation } from '@angular/core';
 import { disabled, form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { DcDemoModule, dcDemoProp } from 'ng-deco';
@@ -11,7 +12,7 @@ import {
   dcValidateFileUpload,
   dcValidateFileUploadRequired,
 } from 'ng-deco';
-import { DcTileModule } from 'ng-deco';
+import { DC_FILE_UPLOAD_INTL, DcTileModule } from 'ng-deco';
 
 @Component({
   selector: 'app-file-upload',
@@ -28,6 +29,10 @@ import { DcTileModule } from 'ng-deco';
   encapsulation: ViewEncapsulation.None,
 })
 export default class FileUpload {
+  private announcer = inject(LiveAnnouncer);
+
+  private intl = inject(DC_FILE_UPLOAD_INTL);
+
   state = {
     label: dcDemoProp([undefined, 'Attachments', 'Documents']),
     accept: dcDemoProp([
@@ -110,8 +115,7 @@ export default class FileUpload {
         if (failed || progress === 100) {
           clearInterval(timer);
           if (--pending === 0) {
-            // Leave the success state visible for a moment before moving the files.
-            setTimeout(() => this.completeUpload(), 800);
+            this.completeUpload();
           }
         }
       }, 300);
@@ -119,8 +123,10 @@ export default class FileUpload {
   }
 
   /**
-   * Recommended flow: uploaded files leave the field for the app's own list, failed files stay
-   * in the field for a retry, and the field is reset so it is neither touched nor invalid.
+   * Recommended flow, once every upload is over: uploaded files leave the field for the app's own
+   * list, failed files stay in the field for a retry, and the field is reset so it is neither
+   * touched nor invalid. The app announces the result: the component doesn't announce external
+   * value writes.
    */
   private completeUpload(): void {
     const status = this.status();
@@ -139,5 +145,6 @@ export default class FileUpload {
       this.demoForm.files().reset([]);
     }
     this.uploading.set(false);
+    this.announcer.announce(this.intl().uploadSummary(uploaded.length, failed.length), 'polite');
   }
 }
