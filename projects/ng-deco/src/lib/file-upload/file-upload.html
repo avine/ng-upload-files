@@ -1,10 +1,11 @@
 @if (label()) {
-  <div
-    class="dc-file-upload__label"
-    [class.dc-file-upload__label--required]="required()"
-    [id]="labelId"
-  >
+  <div class="dc-file-upload__label" [id]="labelId">
     {{ label() }}
+    <!-- Separate element, like Angular Material's, so that `aria-hidden` keeps the marker out of
+         the accessible name of the group and list labelled by this element. -->
+    @if (required()) {
+      <span class="dc-file-upload__required-marker" aria-hidden="true"></span>
+    }
   </div>
 }
 

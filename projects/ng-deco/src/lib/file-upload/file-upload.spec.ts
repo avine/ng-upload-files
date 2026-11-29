@@ -938,7 +938,8 @@ describe('DcFileUpload', () => {
       expect(host.uploadForm.files().touched()).toBe(true);
       expect(errors()).toEqual(['At least one file is required']);
       expect(el.querySelector('dc-file-upload')!.classList).toContain('dc-file-upload--invalid');
-      expect(el.querySelector('.dc-file-upload__label--required')).not.toBeNull();
+      const marker = el.querySelector('.dc-file-upload__label .dc-file-upload__required-marker');
+      expect(marker?.getAttribute('aria-hidden')).toBe('true');
     });
 
     it('does not mark the field as touched when the file dialog opens', async () => {

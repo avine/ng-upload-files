@@ -3,12 +3,12 @@
 
   &__label {
     padding-left: 0.75rem;
+  }
 
-    &--required::after {
-      content: '*';
-      position: relative;
-      top: -2px;
-    }
+  &__required-marker::after {
+    content: '*';
+    position: relative;
+    top: -2px;
   }
 
   &__zone {
