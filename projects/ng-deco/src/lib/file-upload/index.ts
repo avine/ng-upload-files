@@ -5,6 +5,7 @@
 
 export * from './file-upload';
 export * from './file-upload-item/file-upload-item';
+export * from './file-upload-operators';
 export * from './file-upload-types';
 export * from './file-upload-validators';
 export * from './file-upload-violations';

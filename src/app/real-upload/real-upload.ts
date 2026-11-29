@@ -1,15 +1,16 @@
-import { HttpClient, HttpErrorResponse, HttpEventType, httpResource } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { Component, DestroyRef, inject, signal, ViewEncapsulation } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { form, FormField, FormRoot, maxLength, readonly } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
-import { catchError, concat, EMPTY, ignoreElements, lastValueFrom, merge, tap, timer } from 'rxjs';
+import { concat, ignoreElements, lastValueFrom, merge, tap, timer } from 'rxjs';
 import {
   DcFileUpload,
   DcFileUploadItem,
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
   DcTileModule,
+  dcMapToFileUploadStatus,
   dcValidateFileUploadRequired,
 } from 'ng-deco';
 
@@ -17,7 +18,10 @@ import {
 const API_URL = 'http://localhost:3000/api/files';
 
 /** Message of a failed upload: server message when available, otherwise the HTTP status. */
-const errorMessage = (error: HttpErrorResponse): string => {
+const errorMessage = (error: unknown): string => {
+  if (!(error instanceof HttpErrorResponse)) {
+    return 'Upload failed';
+  }
   if (error.status === 0) {
     return 'Server unreachable';
   }
@@ -86,19 +90,9 @@ export default class RealUpload {
     const body = new FormData();
     body.append('file', file);
     return this.http.post(API_URL, body, { observe: 'events', reportUploadProgress: true }).pipe(
-      tap((event) => {
-        if (event.type === HttpEventType.UploadProgress && event.total) {
-          const progress = Math.round((100 * event.loaded) / event.total);
-          this.setStatus(file, { state: 'uploading', progress });
-        } else if (event.type === HttpEventType.Response) {
-          this.setStatus(file, { state: 'done' });
-        }
-      }),
+      dcMapToFileUploadStatus({ errorMessage }),
+      tap((status) => this.setStatus(file, status)),
       ignoreElements(),
-      catchError((error: HttpErrorResponse) => {
-        this.setStatus(file, { state: 'error', message: errorMessage(error) });
-        return EMPTY;
-      }),
     );
   }
 

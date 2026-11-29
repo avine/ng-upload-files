@@ -39,6 +39,7 @@ or listen to `(valueChange)`.
 | `dcValidateFileUploadRequired`                 | Signal Forms rule          | Required marker and `required` error for an empty list (`[]`)                                 |
 | `dcValidateFileUpload`                         | Signal Forms rule          | Optional: field invalid while a file doesn't match `accept` / `maxFileSize` (`dcFileUpload`)  |
 | `dcFileUploadValidator`                        | Reactive Forms validator   | Same, plus `maxFiles`, with fixed constraints (`dcFileUpload` error key)                      |
+| `dcMapToFileUploadStatus`                      | RxJS operator              | Turns the events of an HttpClient upload into `DcFileUploadStatus` values                     |
 | `dcFileUploadViolations`                       | function                   | Lists every violation with the offending files, without any form                              |
 | `DcFileUploadStatus`, `DcFileUploadRejection`… | types                      | File status pushed by the app, files kept out of the value, constraints                       |
 
@@ -157,27 +158,41 @@ replace it (`setValidators()`) and call `updateValueAndValidity()` when they cha
 Since Angular 21, `provideHttpClient()` uses the fetch backend, which **cannot report upload progress**
 (`reportUploadProgress: true` throws NG02824; `reportProgress: true` only reports download progress).
 
-- Real progress: add `withXhr()`, ideally scoped to the routes that upload (`providers: [provideHttpClient(withXhr())]`),
-  then map `HttpEventType.UploadProgress` events to `{ state: 'uploading', progress }`.
+- Real progress: add `withXhr()`, ideally scoped to the routes that upload (`providers: [provideHttpClient(withXhr())]`).
 - Staying on fetch: push `{ state: 'uploading' }` to get an indeterminate bar, then `{ state: 'done' }` or
   `{ state: 'error', message }`.
 
+`dcMapToFileUploadStatus()` turns the events of one upload into statuses:
+
+| HttpClient event | Status                                                             |
+| ---------------- | ------------------------------------------------------------------ |
+| `Sent`           | `{ state: 'uploading' }` (indeterminate)                           |
+| `UploadProgress` | `{ state: 'uploading', progress }` (indeterminate without total)   |
+| `Response`       | `{ state: 'done' }`                                                |
+| error            | `{ state: 'error', message: errorMessage(error) }`, then completes |
+| other events     | ignored                                                            |
+
+An error completes the stream instead of erroring, so a failed upload does not interrupt the others
+when uploads are merged. The transport, the upload strategy (parallel, sequential, retries) and what
+happens once every upload is over stay in the app.
+
 ```ts
+import { HttpErrorResponse } from '@angular/common/http';
+import { dcMapToFileUploadStatus } from '@jcdfr/ng-deco/file-upload';
+
+const body = new FormData();
+body.append('file', file);
 this.http
-  .post('/api/files', formData, { reportUploadProgress: true, observe: 'events' })
-  .subscribe({
-    next: (event) => {
-      if (event.type === HttpEventType.UploadProgress && event.total) {
-        this.setStatus(file, {
-          state: 'uploading',
-          progress: Math.round((100 * event.loaded) / event.total),
-        });
-      } else if (event.type === HttpEventType.Response) {
-        this.setStatus(file, { state: 'done' });
-      }
-    },
-    error: () => this.setStatus(file, { state: 'error', message: 'Upload failed' }),
-  });
+  .post('/api/files', body, { observe: 'events', reportUploadProgress: true })
+  .pipe(
+    dcMapToFileUploadStatus({
+      errorMessage: (error) =>
+        error instanceof HttpErrorResponse && error.status === 0
+          ? 'Server unreachable'
+          : 'Upload failed',
+    }),
+  )
+  .subscribe((status) => this.statusMap.update((map) => new Map(map).set(file, status)));
 ```
 
 ### Locking the field during upload
