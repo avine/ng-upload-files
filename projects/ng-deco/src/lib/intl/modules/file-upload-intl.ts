@@ -36,6 +36,11 @@ export interface DcFileUploadIntl {
    */
   filesSelectedHint: (count: number) => string;
   /**
+   * Visually hidden description of a required field, announced with the constraint hints by
+   * assistive technology; the visible required marker is hidden from it.
+   */
+  required: string;
+  /**
    * Formats the accepted-file-types constraint hint.
    *
    * @param types Display text derived from `accept` or provided through `acceptLabel`.
@@ -159,6 +164,7 @@ export const DC_FILE_UPLOAD_INTL = new InjectionToken('DC_FILE_UPLOAD_INTL', {
       dropActiveHint: '',
       filesSelectionHint: '',
       filesSelectedHint: () => '',
+      required: '',
       acceptedTypes: () => '',
       maxFileSize: () => '',
       maxFiles: () => '',

@@ -256,6 +256,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
   private id = inject(_IdGenerator).getId('dc-file-upload-');
   protected labelId = `${this.id}-label`;
   protected hintId = `${this.id}-hint`;
+  protected requiredId = `${this.id}-required`;
   protected errorId = `${this.id}-error`;
 
   /** Last value written by the component itself, to tell its own updates from external ones. */
@@ -359,7 +360,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
   );
 
   protected describedBy = computed(() => {
-    const ids = [this.hintId];
+    const ids = this.required() ? [this.requiredId, this.hintId] : [this.hintId];
     if (this.showErrors() && this.errorMessages().length) {
       ids.push(this.errorId);
     }

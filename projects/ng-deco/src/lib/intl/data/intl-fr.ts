@@ -73,6 +73,7 @@ export const DC_INTL_CONFIG_FR: DcIntlConfig = {
         : count === 1
           ? '1 fichier sélectionné'
           : `${count} fichiers sélectionnés`,
+    required: 'Obligatoire',
     acceptedTypes: (types) => `Formats acceptés : ${types}`,
     maxFileSize: (size) => `Taille maximale de ${size} par fichier`,
     maxFiles: (max) => (max === 1 ? '1 fichier maximum' : `${max} fichiers maximum`),

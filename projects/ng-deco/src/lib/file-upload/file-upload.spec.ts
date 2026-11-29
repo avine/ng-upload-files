@@ -1363,6 +1363,26 @@ describe('DcFileUpload', () => {
       },
     );
 
+    it('describes a required field as required, before the constraint hints', async () => {
+      const { fixture, el, describedIds, hintId } = await setup();
+      expect(el.textContent).not.toContain('Required');
+
+      fixture.componentRef.setInput('required', true);
+      await fixture.whenStable();
+      const [requiredId, ...others] = describedIds();
+      expect(others).toEqual([hintId]);
+      const description = el.querySelector<HTMLElement>(`#${requiredId}`)!;
+      expect(description.textContent?.trim()).toBe('Required');
+      expect(description.classList).toContain('cdk-visually-hidden');
+      const browse = el.querySelector<HTMLButtonElement>('.dc-file-upload__zone button')!;
+      expect(browse.getAttribute('aria-describedby')).toBe(`${requiredId} ${hintId}`);
+
+      fixture.componentRef.setInput('required', false);
+      await fixture.whenStable();
+      expect(describedIds()).toEqual([hintId]);
+      expect(el.querySelector(`#${requiredId}`)).toBeNull();
+    });
+
     it('describes only visible form errors with a message', async () => {
       const { fixture, el, describedIds, hintId, errorId } = await setup();
       fixture.componentRef.setInput('invalid', true);

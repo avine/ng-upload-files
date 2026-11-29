@@ -259,6 +259,9 @@ With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` t
 - **Description**: the browse button, which stands for the hidden native input, is described by
   the constraint hints and, once displayed, the form errors, like the zone. Focusing it announces
   them, and not only when the error first appears in the live region.
+- **Required**: the visible `*` marker is `aria-hidden`, out of the accessible name of the group
+  and list. A visually hidden text (`required` in `DC_FILE_UPLOAD_INTL`, e.g. "Required") starts
+  the description of the zone and browse button instead.
 - Form errors are displayed once the field is touched (errors without `message` are skipped).
 
 ## Styling

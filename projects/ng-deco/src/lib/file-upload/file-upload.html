@@ -52,6 +52,11 @@
       </div>
     }
 
+    <!-- The visible marker is `aria-hidden`: requiredness is conveyed by the description. -->
+    @if (required()) {
+      <span class="cdk-visually-hidden" [id]="requiredId">{{ intl().required }}</span>
+    }
+
     <div class="dc-file-upload__constraint-hint" [id]="hintId">
       @for (hint of constraintHints(); track hint) {
         <span>{{ hint }}</span>
