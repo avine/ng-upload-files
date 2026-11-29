@@ -1390,6 +1390,30 @@ describe('DcFileUpload', () => {
       expect(document.activeElement).toBe(zone);
     });
 
+    it('does not mark the field as touched when focus leaves after dismissing', async () => {
+      const { fixture, host, zone, dismissButtons } = await setup();
+      host.uploaded.set([uploadedFile('a.txt'), uploadedFile('b.txt')]);
+      await fixture.whenStable();
+      const focusOut = (target: HTMLElement) =>
+        target.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+
+      // Chrome blurs a focused element removed from the DOM: focusout without relatedTarget.
+      const first = dismissButtons()[0];
+      first.click();
+      focusOut(first);
+      await fixture.whenStable();
+      expect(host.uploadForm.files().touched()).toBe(false);
+
+      // Focus leaving from a remaining uploaded file, then from the zone.
+      focusOut(dismissButtons()[0]);
+      focusOut(zone);
+      expect(host.uploadForm.files().touched()).toBe(false);
+
+      // Leaving from a field control still marks the field as touched.
+      focusOut(zone.querySelector('button')!);
+      expect(host.uploadForm.files().touched()).toBe(true);
+    });
+
     it('dismisses by identity, keeping another file with the same name', async () => {
       const { fixture, host, names, dismissButtons } = await setup();
       const first = uploadedFile('a.txt');

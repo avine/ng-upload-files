@@ -226,7 +226,7 @@ interactive, whatever its status.
 | `fileStatusMap`                                                    | `ReadonlyMap<File, DcFileUploadStatus>` | –       | `uploading` (+ `progress?`), `done`, `error` (+ `message`), display only |
 | `disabled`, `readonly`, `required`, `invalid`, `touched`, `errors` |                                         |         | `FormUiControl` contract, set by the form                                |
 | `rejected`                                                         | output `DcFileUploadRejection[]`        |         | Files refused by a user selection                                        |
-| `touch`                                                            | output `void`                           |         | Emitted on selection, removal and focus leaving the component            |
+| `touch`                                                            | output `void`                           |         | Emitted on selection, removal and focus leaving a field control          |
 
 With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` to get the error in the form).
 
@@ -241,6 +241,10 @@ With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` t
   disappear, focus moves to the zone (`tabindex="-1"`) after the next render. The zone shows a
   focus ring on `:focus-visible` only. Opening the native file dialog does not mark the field as
   touched.
+- **Touched**: focus leaving the component marks the field as touched only when it leaves from a
+  field control (browse button, selected or rejected file). Leaving from the zone or from the
+  uploaded list doesn't: dismissing uploaded files after a successful upload never brings back
+  a `required` error.
 - Form errors are displayed once the field is touched (errors without `message` are skipped).
 
 ## Styling

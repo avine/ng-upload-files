@@ -165,8 +165,9 @@ export class DcFileUpload implements FormValueControl<File[]> {
   maxLength = input(undefined, { transform: _numberOrUndefined });
 
   /**
-   * Emits after a processed selection, a selected-file removal or focus leaving the component.
-   * Opening the picker and dismissing a rejection do not emit.
+   * Emits after a processed selection, a selected-file removal or focus leaving the component
+   * from one of its field controls. Opening the picker, dismissing a rejection or an uploaded
+   * file, and focus leaving from the zone or the uploaded list do not emit.
    */
   touch = output<void>();
 
@@ -348,6 +349,13 @@ export class DcFileUpload implements FormValueControl<File[]> {
    */
   private pickerOpen = false;
 
+  /**
+   * `true` from a removal or dismissal until the zone is focused. Chrome fires a `focusout`
+   * without `relatedTarget` when the focused button leaves the DOM: it must not mark the field
+   * as touched, since focus stays in the component.
+   */
+  private focusMoving = false;
+
   /** Partition announced last; `undefined` until the first render. */
   private announcedPartition?: _FilePartition;
 
@@ -423,7 +431,13 @@ export class DcFileUpload implements FormValueControl<File[]> {
   }
 
   protected onFocusOut(event: FocusEvent): void {
-    if (this.pickerOpen) {
+    if (this.pickerOpen || this.focusMoving) {
+      return;
+    }
+    // Only field controls mark the field as touched: the zone is focused by the component itself
+    // (or by a click on its background), and the uploaded list is not part of the value.
+    const target = event.target as HTMLElement;
+    if (target === this.zone().nativeElement || target.closest('.dc-file-upload__uploaded')) {
       return;
     }
     const next = event.relatedTarget as Node | null;
@@ -507,7 +521,14 @@ export class DcFileUpload implements FormValueControl<File[]> {
    * The zone is always rendered and focusable (`tabindex="-1"`), whatever the limit or state.
    */
   private focusZone(): void {
-    afterNextRender(() => this.zone().nativeElement.focus(), { injector: this.injector });
+    this.focusMoving = true;
+    afterNextRender(
+      () => {
+        this.focusMoving = false;
+        this.zone().nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   private formatSize(bytes: number): string {
