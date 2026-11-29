@@ -13,7 +13,11 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { dcFileFormatSize } from '../../file';
 //import { DcIcon } from '../../icon';
 import { DC_FILE_UPLOAD_INTL } from '../../intl';
-import type { DcFileUploadItemAction, DcFileUploadStatus } from '../file-upload-types';
+import type {
+  DcFileUploadFileInfo,
+  DcFileUploadItemAction,
+  DcFileUploadStatus,
+} from '../file-upload-types';
 
 /**
  * Displays a file's name, localized size and optional upload status with a configurable removal action.
@@ -75,8 +79,13 @@ export class DcFileUploadItem {
 
   private localeId = inject(LOCALE_ID);
 
-  /** Required file metadata; `size` is in bytes and `name` labels the progress bar and removal action. */
-  file = input.required<{ name: string; size: number }>();
+  /**
+   * Required file metadata, a `File` or a plain object; `size` is in bytes and `name` labels the
+   * progress bar and removal action.
+   *
+   * @see {@link DcFileUploadFileInfo}
+   */
+  file = input.required<DcFileUploadFileInfo>();
 
   /**
    * Optional app-managed progress, completion or error state; unset by default.

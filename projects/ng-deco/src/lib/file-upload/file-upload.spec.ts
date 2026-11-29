@@ -17,7 +17,7 @@ import { DcFileUpload } from './file-upload';
 import type {
   DcFileUploadRejection,
   DcFileUploadStatusMap,
-  DcFileUploadUploadedFile,
+  DcFileUploadFileInfo,
 } from './file-upload-types';
 import { dcValidateFileUploadRequired } from './file-upload-validators';
 
@@ -87,7 +87,7 @@ class SignalFormsHost {
 class UploadedListHost {
   readonly isDisabled = signal(false);
   readonly isReadonly = signal(false);
-  readonly uploaded = signal<DcFileUploadUploadedFile[]>([]);
+  readonly uploaded = signal<DcFileUploadFileInfo[]>([]);
   readonly model = signal<{ files: File[] }>({ files: [] });
   readonly uploadForm = form(this.model, (path) => {
     maxLength(path.files, 1);
@@ -1301,7 +1301,7 @@ describe('DcFileUpload', () => {
   });
 
   describe('uploaded list', () => {
-    const uploadedFile = (name: string): DcFileUploadUploadedFile => ({ name, size: 7 });
+    const uploadedFile = (name: string): DcFileUploadFileInfo => ({ name, size: 7 });
 
     const setup = async () => {
       const fixture = TestBed.createComponent(UploadedListHost);

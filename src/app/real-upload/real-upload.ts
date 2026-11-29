@@ -11,7 +11,7 @@ import {
   DcFileUploadItem,
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
-  type DcFileUploadUploadedFile,
+  type DcFileUploadFileInfo,
   DcTileModule,
   dcMapToFileUploadStatus,
   dcValidateFileUploadRequired,
@@ -59,10 +59,10 @@ export default class RealUpload {
   protected statusMap = signal<DcFileUploadStatusMap>(new Map());
 
   /** Files uploaded by the previous submits, shown by the component until the user dismisses them. */
-  protected uploaded = signal<DcFileUploadUploadedFile[]>([]);
+  protected uploaded = signal<DcFileUploadFileInfo[]>([]);
 
   /** The app's own list of uploaded files, reflecting the server. */
-  protected serverFiles = httpResource<{ name: string; size: number }[]>(() => API_URL, {
+  protected serverFiles = httpResource<DcFileUploadFileInfo[]>(() => API_URL, {
     defaultValue: [],
   });
 

@@ -1,4 +1,5 @@
 import type { DcFileUpload } from './file-upload'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
+import type { DcFileUploadItem } from './file-upload-item/file-upload-item'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
 /**
  * Describes the app-managed upload status displayed for a single file.
@@ -133,25 +134,26 @@ export interface DcFileUploadConstraints {
 }
 
 /**
- * Describes a file shown in the file picker's `uploaded` list: name and size in bytes.
+ * Describes the file metadata displayed by the file picker: name and size in bytes.
  *
- * A plain object rather than a `File`, so the app can fill the list from a server response.
- * Items are matched by object identity: create one object per uploaded file, even when two
- * files share the same name.
+ * A `File` matches it, and so does a plain object, e.g. built from a server response for a file
+ * that is no longer a `File` instance.
  *
  * @example
  * ```ts
- * import type { DcFileUploadUploadedFile } from '@jcdfr/ng-deco/file-upload';
+ * import type { DcFileUploadFileInfo } from '@jcdfr/ng-deco/file-upload';
  *
- * const uploaded: DcFileUploadUploadedFile[] = files.map(({ name, size }) => ({ name, size }));
+ * const local: DcFileUploadFileInfo = new File(['content'], 'notes.txt');
+ * const remote: DcFileUploadFileInfo = { name: 'report.pdf', size: 120_000 };
  * ```
  *
+ * @see {@link DcFileUploadItem.file}
  * @see {@link DcFileUpload.uploaded}
  */
-export interface DcFileUploadUploadedFile {
-  /** File name displayed in the list and in the dismiss button label. */
+export interface DcFileUploadFileInfo {
+  /** File name, displayed and used in accessible labels. */
   readonly name: string;
-  /** File size in bytes. */
+  /** File size in bytes, displayed with the application locale. */
   readonly size: number;
 }
 

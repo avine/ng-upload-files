@@ -8,7 +8,7 @@ import {
   DcFileUpload,
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
-  type DcFileUploadUploadedFile,
+  type DcFileUploadFileInfo,
   dcValidateFileUpload,
   dcValidateFileUploadRequired,
 } from 'ng-deco';
@@ -52,7 +52,7 @@ export default class FileUpload {
    * Files uploaded by the previous submits, shown by the component until the user dismisses them.
    * In a real app, built from the API response.
    */
-  uploadedFiles = signal<DcFileUploadUploadedFile[]>([]);
+  uploadedFiles = signal<DcFileUploadFileInfo[]>([]);
 
   model = signal<{ files: File[] }>({ files: [] });
 

@@ -33,7 +33,7 @@ import type {
   DcFileUploadRejectionReason,
   DcFileUploadStatus,
   DcFileUploadStatusMap,
-  DcFileUploadUploadedFile,
+  DcFileUploadFileInfo,
 } from './file-upload-types';
 import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
@@ -235,9 +235,12 @@ export class DcFileUpload implements FormValueControl<File[]> {
    * once seen, which writes a new array without it. Dismissing is allowed in readonly mode,
    * as it doesn't change the value, but not when disabled. It does not mark the field as touched.
    *
-   * @see {@link DcFileUploadUploadedFile}
+   * Items are matched by object identity: create one object per uploaded file, even when two
+   * files share the same name (e.g. `files.map(({ name, size }) => ({ name, size }))`).
+   *
+   * @see {@link DcFileUploadFileInfo}
    */
-  uploaded = model<DcFileUploadUploadedFile[]>([]);
+  uploaded = model<DcFileUploadFileInfo[]>([]);
 
   private zone = viewChild.required<ElementRef<HTMLElement>>('zone');
 
@@ -464,7 +467,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
   }
 
   /** Dismisses an uploaded file, announces it and focuses the zone after rendering. */
-  protected dismissUploaded(item: DcFileUploadUploadedFile): void {
+  protected dismissUploaded(item: DcFileUploadFileInfo): void {
     if (this.disabled()) {
       return;
     }
