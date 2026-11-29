@@ -83,10 +83,12 @@
     noBackground
     gap="0.5"
     itemWidth="20"
+    role="list"
     [attr.aria-labelledby]="label() ? labelId : null"
   >
     @for (item of uploaded(); track item) {
       <dc-file-upload-item
+        role="listitem"
         class="dc-file-upload__uploaded"
         action="dismiss"
         [file]="item"
@@ -98,6 +100,7 @@
 
     @for (file of lists.value; track file) {
       <dc-file-upload-item
+        role="listitem"
         [file]="file"
         [status]="statusOf(file)"
         [canRemove]="interactive()"
@@ -107,6 +110,7 @@
 
     @for (rejection of lists.rejections; track rejection.file) {
       <dc-file-upload-item
+        role="listitem"
         rejected
         [file]="rejection.file"
         [status]="{ state: 'error', message: rejectionError(rejection.reason) }"

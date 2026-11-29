@@ -1380,6 +1380,29 @@ describe('DcFileUpload', () => {
       expect((await axe.run(el)).violations).toEqual([]);
     });
 
+    it('exposes uploaded, selected and rejected files as a list labelled by the field label', async () => {
+      const { fixture, host, el, zone } = await setup();
+      host.uploaded.set([uploadedFile('a.txt')]);
+      drop(zone, [file('b.txt'), file('c.txt')]);
+      await fixture.whenStable();
+
+      const list = el.querySelector('.dc-file-upload__files')!;
+      expect(list.getAttribute('role')).toBe('list');
+      const labelId = list.getAttribute('aria-labelledby')!;
+      expect(el.querySelector(`#${labelId}`)?.textContent?.trim()).toBe('Attachments');
+
+      const items = Array.from(list.children);
+      expect(items.map((item) => item.getAttribute('role'))).toEqual([
+        'listitem',
+        'listitem',
+        'listitem',
+      ]);
+      expect(
+        items.map((item) => item.querySelector('.dc-file-upload-item__name')?.textContent?.trim()),
+      ).toEqual(['a.txt', 'b.txt', 'c.txt']);
+      expect(items[2].hasAttribute('rejected')).toBe(true);
+    });
+
     it('keeps uploaded files out of the value and of the file-count limit', async () => {
       const { fixture, host, zone } = await setup();
       host.uploaded.set([uploadedFile('a.txt'), uploadedFile('b.txt')]);
