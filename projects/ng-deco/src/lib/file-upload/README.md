@@ -266,10 +266,6 @@ With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` t
 
 ## Styling
 
-Tokens with Material 3 fallbacks: `--dc-file-upload-gap`, `-zone-padding`, `-zone-radius`, `-zone-border-color`,
-`-zone-background`, `-zone-dragging-border-color`, `-zone-dragging-background`, `-error-color`, `-success-color`,
-`-text-color`, `-muted-color`, `-thumb-size`.
-
 The "or drag and drop" hint is shown only with `@media (hover: hover) and (pointer: fine)`:
 touch-only devices get the browse button alone (pure CSS, SSR-safe).
 
