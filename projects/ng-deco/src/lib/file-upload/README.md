@@ -117,7 +117,8 @@ Consequences:
   added rejections: a later write of a previous instance, such as `control.reset()` restoring the
   default `[]`, is still seen and clears the rejections.
 - The `(rejected)` output only emits the files refused by a user selection (picker, drop, paste),
-  not those moved out by a constraint change.
+  not those moved out by a constraint change. It is emitted once the value is updated: a handler
+  reading the value gets the files accepted from the same selection.
 
 When the limit is reached, browse, drop and paste are blocked, the drop hint is hidden and the
 constraint hint shows "File limit reached". The browse button stays focusable (`aria-disabled`)

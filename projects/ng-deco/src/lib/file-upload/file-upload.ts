@@ -169,7 +169,8 @@ export class DcFileUpload implements FormValueControl<File[]> {
   /**
    * Emits after a processed selection, a selected-file removal or focus leaving the component
    * from one of its field controls. Opening the picker, dismissing a rejection or an uploaded
-   * file, and focus leaving from the zone or the uploaded list do not emit.
+   * file, and focus leaving from the zone or the uploaded list do not emit. After a selection or a
+   * removal, it is emitted once the value is updated.
    */
   touch = output<void>();
 
@@ -223,7 +224,8 @@ export class DcFileUpload implements FormValueControl<File[]> {
   /**
    * Emits the incoming files refused by a user selection (picker, drop or paste) by type, size or
    * file-count constraints. Files moved out of the value by a constraint change, ignored
-   * duplicates and blocked selections do not emit.
+   * duplicates and blocked selections do not emit. Emitted once the value holds the accepted
+   * files of the same selection.
    *
    * @see {@link DcFileUploadRejection}
    */
@@ -262,6 +264,25 @@ export class DcFileUpload implements FormValueControl<File[]> {
   private selfSetValue(value: File[]): void {
     this.selfWrittenValue = value;
     this.value.set(value);
+  }
+
+  /**
+   * Write-back: the value always mirrors the partition. After a user change, the component also
+   * takes ownership of the value instance, even when the file list is unchanged (e.g. only
+   * rejected files were added): a later external write of the previous instance (e.g. a Reactive
+   * Forms `reset()` restoring its default `[]`) is then a real change of the model, which replaces
+   * the candidates and clears the rejections.
+   *
+   * Called by an effect, for constraint changes and external value writes, and synchronously by
+   * user changes, so that `rejected` and `touch` handlers already read the updated value.
+   */
+  private syncValue(): void {
+    const next = this.partition().value;
+    const value = this.value();
+    const owned = value === this.selfWrittenValue;
+    if (!_sameFileList(next, value) || (!owned && !this.candidates().external)) {
+      untracked(() => this.selfSetValue(next));
+    }
   }
 
   /**
@@ -365,19 +386,9 @@ export class DcFileUpload implements FormValueControl<File[]> {
   private announcedCandidates?: _Candidates;
 
   constructor() {
-    // Write-back: the value always mirrors the partition. After a user change, the component also
-    // takes ownership of the value instance, even when the file list is unchanged (e.g. only
-    // rejected files were added): a later external write of the previous instance (e.g. a
-    // Reactive Forms `reset()` restoring its default `[]`) is then a real change of the model,
-    // which replaces the candidates and clears the rejections.
-    effect(() => {
-      const next = this.partition().value;
-      const value = this.value();
-      const owned = value === this.selfWrittenValue;
-      if (!_sameFileList(next, value) || (!owned && !this.candidates().external)) {
-        untracked(() => this.selfSetValue(next));
-      }
-    });
+    // Write-back after constraint changes and external value writes. User changes write the value
+    // synchronously (see `syncValue`): this effect then has nothing left to do.
+    effect(() => this.syncValue());
 
     // Announces the difference with the previous partition, except on the first render and
     // after an external value write.
@@ -467,6 +478,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
           maxFileSize: this.maxFileSize(),
         });
     this.candidates.set({ files, external: false });
+    this.syncValue();
 
     const rejections = this.partition().rejections.filter(({ file }) => incoming.includes(file));
     if (rejections.length) {
@@ -504,6 +516,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
     }
     const { files } = this.candidates();
     this.candidates.set({ files: files.filter((other) => other !== file), external: false });
+    this.syncValue();
     this.focusZone();
     return true;
   }

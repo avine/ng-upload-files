@@ -565,6 +565,42 @@ describe('DcFileUpload', () => {
       expect(el.querySelector('.dc-file-upload-item.dc-status--success')).not.toBeNull();
     });
 
+    it('updates the value before emitting rejected and touch for a selection', async () => {
+      const { fixture, host, zone, upload } = await setup();
+      host.accept.set('.pdf');
+      await fixture.whenStable();
+      const seen: Record<string, string[]> = {};
+      const names = () =>
+        host.uploadForm
+          .files()
+          .value()
+          .map(({ name }) => name);
+      upload.rejected.subscribe(() => (seen['rejected'] = names()));
+      upload.touch.subscribe(() => (seen['touch'] = names()));
+
+      drop(zone, [file('a.pdf'), file('b.txt')]);
+      expect(seen).toEqual({ rejected: ['a.pdf'], touch: ['a.pdf'] });
+    });
+
+    it('updates the value before emitting touch for a removal', async () => {
+      const { fixture, host, el, zone, upload } = await setup();
+      drop(zone, [file('a.txt'), file('b.txt')]);
+      await fixture.whenStable();
+      let seen: string[] | undefined;
+      upload.touch.subscribe(
+        () =>
+          (seen = host.uploadForm
+            .files()
+            .value()
+            .map(({ name }) => name)),
+      );
+
+      el.querySelector<HTMLButtonElement>(
+        '.dc-file-upload-item__action[aria-label="Remove a.txt"]',
+      )!.click();
+      expect(seen).toEqual(['b.txt']);
+    });
+
     it('keeps the browse button focusable and described when the limit is reached', async () => {
       const { fixture, host, zone, browse, input, hints } = await setup();
       host.maxLength.set(1);
