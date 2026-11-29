@@ -33,6 +33,7 @@ import type {
   DcFileUploadRejectionReason,
   DcFileUploadStatus,
   DcFileUploadStatusMap,
+  DcFileUploadUploadedFile,
 } from './file-upload-types';
 import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
@@ -51,9 +52,13 @@ interface _Candidates {
  *
  * The field holds the files waiting to be sent, like a native `<input type="file">`: it can't be
  * prefilled with server-side files. Usage contract: the app makes the field `readonly` while
- * uploading, moves uploaded files to its own list and resets the field once empty
- * (e.g. `form.files().reset([])`). The component does not protect files being uploaded or
- * uploaded by itself.
+ * uploading, moves uploaded files out of the field, keeps the failed ones for a retry, and
+ * resets the field once empty (e.g. `form.files().reset([])`). The component does not protect
+ * files being uploaded or uploaded by itself.
+ *
+ * Uploaded files can be shown in the component through the two-way `uploaded` list, displayed
+ * before the value. It is not part of the value: the app appends the files uploaded by each
+ * submit, and the user dismisses each one once seen, without having to before a retry.
  *
  * Supports Signal Forms (`[formField]`), Reactive Forms (`[formControl]`) and two-way
  * `[(value)]` binding. Use form validators for value validation, including a minimum length of
@@ -220,6 +225,19 @@ export class DcFileUpload implements FormValueControl<File[]> {
    * @see {@link DcFileUploadRejection}
    */
   rejected = output<DcFileUploadRejection[]>();
+
+  /**
+   * Files uploaded by the app, initially empty; supports two-way binding through `[(uploaded)]`.
+   *
+   * Listed before the value with a done status, they are not part of the value: they don't count
+   * toward `maxLength` and are not validated. The app appends the files uploaded by each submit
+   * (replacing the list would drop the ones not dismissed yet); the user dismisses each file
+   * once seen, which writes a new array without it. Dismissing is allowed in readonly mode,
+   * as it doesn't change the value, but not when disabled. It does not mark the field as touched.
+   *
+   * @see {@link DcFileUploadUploadedFile}
+   */
+  uploaded = model<DcFileUploadUploadedFile[]>([]);
 
   private zone = viewChild.required<ElementRef<HTMLElement>>('zone');
 
@@ -443,6 +461,16 @@ export class DcFileUpload implements FormValueControl<File[]> {
   /** Dismisses a rejection and focuses the zone after rendering. */
   protected removeRejection({ file }: DcFileUploadRejection): void {
     this.removeCandidate(file);
+  }
+
+  /** Dismisses an uploaded file, announces it and focuses the zone after rendering. */
+  protected dismissUploaded(item: DcFileUploadUploadedFile): void {
+    if (this.disabled()) {
+      return;
+    }
+    this.uploaded.update((list) => list.filter((other) => other !== item));
+    this.announcer.announce(this.intl().fileDismissed(item.name), 'polite');
+    this.focusZone();
   }
 
   private removeCandidate(file: File): boolean {

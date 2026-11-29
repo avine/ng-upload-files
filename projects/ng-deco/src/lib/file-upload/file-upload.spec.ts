@@ -7,14 +7,18 @@ import {
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
-import { form, FormField, maxLength } from '@angular/forms/signals';
+import { disabled, form, FormField, maxLength, readonly } from '@angular/forms/signals';
 import { MatIconRegistry } from '@angular/material/icon';
 import { By } from '@angular/platform-browser';
 import { DcFileDrop } from '../file';
 import { DC_FILE_UPLOAD_INTL, DC_INTL_CONFIG_EN } from '../intl';
 import axe from 'axe-core';
 import { DcFileUpload } from './file-upload';
-import type { DcFileUploadRejection, DcFileUploadStatusMap } from './file-upload-types';
+import type {
+  DcFileUploadRejection,
+  DcFileUploadStatusMap,
+  DcFileUploadUploadedFile,
+} from './file-upload-types';
 import { dcValidateFileUploadRequired } from './file-upload-validators';
 
 const file = (name: string, type = 'text/plain') => new File(['content'], name, { type });
@@ -71,6 +75,24 @@ class SignalFormsHost {
   readonly uploadForm = form(this.model, (path) => {
     dcValidateFileUploadRequired(path.files, { message: 'At least one file is required' });
     maxLength(path.files, () => this.maxLength());
+  });
+}
+
+@Component({
+  imports: [DcFileUpload, FormField],
+  template: `
+    <dc-file-upload label="Attachments" [formField]="uploadForm.files" [(uploaded)]="uploaded" />
+  `,
+})
+class UploadedListHost {
+  readonly isDisabled = signal(false);
+  readonly isReadonly = signal(false);
+  readonly uploaded = signal<DcFileUploadUploadedFile[]>([]);
+  readonly model = signal<{ files: File[] }>({ files: [] });
+  readonly uploadForm = form(this.model, (path) => {
+    maxLength(path.files, 1);
+    disabled(path.files, { when: () => this.isDisabled() });
+    readonly(path.files, { when: () => this.isReadonly() });
   });
 }
 
@@ -1275,6 +1297,159 @@ describe('DcFileUpload', () => {
       fixture.componentRef.setInput('errors', [{ kind: 'required', message: 'Add a file' }]);
       await fixture.whenStable();
       expect(describedIds()).toEqual([hintId]);
+    });
+  });
+
+  describe('uploaded list', () => {
+    const uploadedFile = (name: string): DcFileUploadUploadedFile => ({ name, size: 7 });
+
+    const setup = async () => {
+      const fixture = TestBed.createComponent(UploadedListHost);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const zone = el.querySelector<HTMLElement>('.dc-file-upload__zone')!;
+      const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
+      const names = () =>
+        Array.from(el.querySelectorAll('.dc-file-upload-item__name')).map((n) =>
+          n.textContent?.trim(),
+        );
+      const dismissButtons = () =>
+        Array.from(
+          el.querySelectorAll<HTMLButtonElement>(
+            '.dc-file-upload-item__action[aria-label^="Dismiss"]',
+          ),
+        );
+      return {
+        fixture,
+        host: fixture.componentInstance,
+        el,
+        zone,
+        announce,
+        names,
+        dismissButtons,
+      };
+    };
+
+    it('lists uploaded files first, with a done status and a dismiss button', async () => {
+      const { fixture, host, el, zone, names, dismissButtons } = await setup();
+      host.uploaded.set([uploadedFile('a.txt'), uploadedFile('b.txt')]);
+      drop(zone, [file('c.txt')]);
+      await fixture.whenStable();
+
+      expect(names()).toEqual(['a.txt', 'b.txt', 'c.txt']);
+      const uploadedItems = el.querySelectorAll('dc-file-upload-item.dc-file-upload__uploaded');
+      expect(uploadedItems).toHaveLength(2);
+      uploadedItems.forEach((item) => {
+        expect(item.classList).toContain('dc-status--success');
+        expect(textWithoutIcons(item.querySelector('.dc-file-upload-item__meta'))).toContain(
+          'Uploaded',
+        );
+      });
+      expect(dismissButtons().map((button) => button.getAttribute('aria-label'))).toEqual([
+        'Dismiss a.txt',
+        'Dismiss b.txt',
+      ]);
+      expect(
+        el.querySelectorAll('.dc-file-upload-item__action[aria-label^="Remove"]'),
+      ).toHaveLength(1);
+      await document.fonts.ready;
+      expect((await axe.run(el)).violations).toEqual([]);
+    });
+
+    it('keeps uploaded files out of the value and of the file-count limit', async () => {
+      const { fixture, host, zone } = await setup();
+      host.uploaded.set([uploadedFile('a.txt'), uploadedFile('b.txt')]);
+      await fixture.whenStable();
+      const c = file('c.txt');
+      drop(zone, [c]);
+      await fixture.whenStable();
+
+      expect(host.model().files).toEqual([c]);
+      expect(host.uploadForm.files().valid()).toBe(true);
+    });
+
+    it('dismisses an uploaded file with a new array, without touching the field', async () => {
+      const { fixture, host, zone, announce, names, dismissButtons } = await setup();
+      const a = uploadedFile('a.txt');
+      const b = uploadedFile('b.txt');
+      const list = [a, b];
+      host.uploaded.set(list);
+      await fixture.whenStable();
+      const focus = vi.spyOn(zone, 'focus');
+
+      dismissButtons()[0].click();
+      await fixture.whenStable();
+
+      expect(host.uploaded()).toEqual([b]);
+      expect(host.uploaded()).not.toBe(list);
+      expect(list).toEqual([a, b]);
+      expect(names()).toEqual(['b.txt']);
+      expect(host.uploadForm.files().touched()).toBe(false);
+      expect(announce).toHaveBeenCalledExactlyOnceWith('a.txt dismissed', 'polite');
+      expect(focus).toHaveBeenCalledOnce();
+      expect(document.activeElement).toBe(zone);
+    });
+
+    it('dismisses by identity, keeping another file with the same name', async () => {
+      const { fixture, host, names, dismissButtons } = await setup();
+      const first = uploadedFile('a.txt');
+      const second = uploadedFile('a.txt');
+      host.uploaded.set([first, second]);
+      await fixture.whenStable();
+
+      dismissButtons()[1].click();
+      await fixture.whenStable();
+
+      expect(host.uploaded()).toEqual([first]);
+      expect(host.uploaded()[0]).toBe(first);
+      expect(names()).toEqual(['a.txt']);
+    });
+
+    it('allows dismissing in readonly mode, but not when disabled', async () => {
+      const { fixture, host, el, dismissButtons } = await setup();
+      host.uploaded.set([uploadedFile('a.txt')]);
+      host.model.set({ files: [file('b.txt')] });
+      host.isReadonly.set(true);
+      await fixture.whenStable();
+      expect(dismissButtons()).toHaveLength(1);
+      expect(el.querySelector('.dc-file-upload-item__action[aria-label^="Remove"]')).toBeNull();
+      expect(el.querySelector('.dc-file-upload__selection-hint')?.textContent?.trim()).toBe(
+        '1 file selected',
+      );
+
+      host.isReadonly.set(false);
+      host.isDisabled.set(true);
+      await fixture.whenStable();
+      expect(dismissButtons()).toEqual([]);
+    });
+
+    it('does not announce uploaded files written by the app', async () => {
+      const { fixture, host, announce } = await setup();
+      host.uploaded.set([uploadedFile('a.txt')]);
+      await fixture.whenStable();
+      host.uploaded.update((list) => [...list, uploadedFile('b.txt')]);
+      await fixture.whenStable();
+
+      expect(announce).not.toHaveBeenCalled();
+    });
+
+    it('keeps uploaded files not dismissed yet while a failed file is retried', async () => {
+      const { fixture, host, zone, names } = await setup();
+      const failed = file('d.txt');
+      drop(zone, [failed]);
+      await fixture.whenStable();
+      // The app appends the uploaded files and keeps the failed one in the field.
+      host.uploaded.update((list) => [...list, uploadedFile('a.txt')]);
+      host.model.set({ files: [failed] });
+      await fixture.whenStable();
+      expect(names()).toEqual(['a.txt', 'd.txt']);
+
+      // The retry succeeds: the app appends it and resets the field.
+      host.uploaded.update((list) => [...list, uploadedFile('d.txt')]);
+      host.uploadForm.files().reset([]);
+      await fixture.whenStable();
+      expect(names()).toEqual(['a.txt', 'd.txt']);
+      expect(host.model().files).toEqual([]);
     });
   });
 

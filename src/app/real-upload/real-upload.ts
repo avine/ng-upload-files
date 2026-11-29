@@ -11,6 +11,7 @@ import {
   DcFileUploadItem,
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
+  type DcFileUploadUploadedFile,
   DcTileModule,
   dcMapToFileUploadStatus,
   dcValidateFileUploadRequired,
@@ -56,6 +57,9 @@ export default class RealUpload {
   protected apiUrl = API_URL;
 
   protected statusMap = signal<DcFileUploadStatusMap>(new Map());
+
+  /** Files uploaded by the previous submits, shown by the component until the user dismisses them. */
+  protected uploaded = signal<DcFileUploadUploadedFile[]>([]);
 
   /** The app's own list of uploaded files, reflecting the server. */
   protected serverFiles = httpResource<{ name: string; size: number }[]>(() => API_URL, {
@@ -103,14 +107,18 @@ export default class RealUpload {
   }
 
   /**
-   * Recommended flow, once every upload is over: uploaded files leave the field for the app's own
-   * list (reloaded from the server), failed files stay in the field for a retry, and the field is
-   * reset once empty. The app announces the result: the component doesn't announce external value
+   * Recommended flow, once every upload is over: uploaded files leave the field and are appended
+   * to the component's `uploaded` list (not replacing it: files not dismissed yet stay listed),
+   * failed files stay in the field for a retry, and the field is reset once empty. The server
+   * list is reloaded. The app announces the result: the component doesn't announce external value
    * writes.
    */
   private completeUpload(files: readonly File[]): void {
     const statusMap = this.statusMap();
     const failed = files.filter((file) => statusMap.get(file)?.state !== 'done');
+    const done = files.filter((file) => !failed.includes(file));
+
+    this.uploaded.update((list) => [...list, ...done.map(({ name, size }) => ({ name, size }))]);
 
     this.statusMap.set(new Map(failed.map((file) => [file, statusMap.get(file)!])));
     if (failed.length) {
@@ -119,9 +127,6 @@ export default class RealUpload {
       this.uploadForm.files().reset([]);
     }
     this.serverFiles.reload();
-    this.announcer.announce(
-      this.intl().uploadSummary(files.length - failed.length, failed.length),
-      'polite',
-    );
+    this.announcer.announce(this.intl().uploadSummary(done.length, failed.length), 'polite');
   }
 }

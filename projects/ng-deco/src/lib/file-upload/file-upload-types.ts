@@ -14,8 +14,8 @@ import type { DcFileUpload } from './file-upload'; // eslint-disable-line @types
  * files. Statuses are display only: they never change which files are selected or removable.
  * Make the field `readonly` while uploading so files can't be removed or added.
  *
- * `done` is meant to be transitional: once uploaded, the app moves the file out of the field
- * into its own list of uploaded files.
+ * `done` is meant to be transitional: once uploaded, the app moves the file out of the field,
+ * for example to the component's `uploaded` list.
  *
  * @example
  * ```ts
@@ -131,3 +131,34 @@ export interface DcFileUploadConstraints {
    */
   readonly maxFiles?: number;
 }
+
+/**
+ * Describes a file shown in the file picker's `uploaded` list: name and size in bytes.
+ *
+ * A plain object rather than a `File`, so the app can fill the list from a server response.
+ * Items are matched by object identity: create one object per uploaded file, even when two
+ * files share the same name.
+ *
+ * @example
+ * ```ts
+ * import type { DcFileUploadUploadedFile } from '@jcdfr/ng-deco/file-upload';
+ *
+ * const uploaded: DcFileUploadUploadedFile[] = files.map(({ name, size }) => ({ name, size }));
+ * ```
+ *
+ * @see {@link DcFileUpload.uploaded}
+ */
+export interface DcFileUploadUploadedFile {
+  /** File name displayed in the list and in the dismiss button label. */
+  readonly name: string;
+  /** File size in bytes. */
+  readonly size: number;
+}
+
+/**
+ * Identifies the meaning of a file item's action button.
+ *
+ * `remove` takes the file out of a selection (close icon, remove label); `dismiss` hides an
+ * uploaded file once seen (check icon, dismiss label).
+ */
+export type DcFileUploadItemAction = 'remove' | 'dismiss';

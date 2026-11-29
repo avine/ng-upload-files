@@ -6,25 +6,17 @@ import { MatButton } from '@angular/material/button';
 import { DcDemoModule, dcDemoProp } from 'ng-deco';
 import {
   DcFileUpload,
-  DcFileUploadItem,
   type DcFileUploadStatus,
   type DcFileUploadStatusMap,
+  type DcFileUploadUploadedFile,
   dcValidateFileUpload,
   dcValidateFileUploadRequired,
 } from 'ng-deco';
-import { DC_FILE_UPLOAD_INTL, DcTileModule } from 'ng-deco';
+import { DC_FILE_UPLOAD_INTL } from 'ng-deco';
 
 @Component({
   selector: 'app-file-upload',
-  imports: [
-    FormField,
-    MatButton,
-    DcDemoModule,
-    DcFileUpload,
-    DcFileUploadItem,
-    DcTileModule,
-    JsonPipe,
-  ],
+  imports: [FormField, MatButton, DcDemoModule, DcFileUpload, JsonPipe],
   templateUrl: './file-upload.html',
   encapsulation: ViewEncapsulation.None,
 })
@@ -56,8 +48,11 @@ export default class FileUpload {
 
   uploading = signal(false);
 
-  /** Files already on the server: in a real app, the list returned by the API. */
-  uploadedFiles = signal<{ name: string; size: number }[]>([]);
+  /**
+   * Files uploaded by the previous submits, shown by the component until the user dismisses them.
+   * In a real app, built from the API response.
+   */
+  uploadedFiles = signal<DcFileUploadUploadedFile[]>([]);
 
   model = signal<{ files: File[] }>({ files: [] });
 
@@ -123,9 +118,10 @@ export default class FileUpload {
   }
 
   /**
-   * Recommended flow, once every upload is over: uploaded files leave the field for the app's own
-   * list, failed files stay in the field for a retry, and the field is reset so it is neither
-   * touched nor invalid. The app announces the result: the component doesn't announce external
+   * Recommended flow, once every upload is over: uploaded files leave the field and are appended
+   * to the component's `uploaded` list (not replacing it: files not dismissed yet stay listed),
+   * failed files stay in the field for a retry, and the field is reset so it is neither touched
+   * nor invalid. The app announces the result: the component doesn't announce external
    * value writes.
    */
   private completeUpload(): void {

@@ -77,7 +77,7 @@
 </div>
 
 @let lists = partition();
-@if (lists.value.length || lists.rejections.length) {
+@if (uploaded().length || lists.value.length || lists.rejections.length) {
   <dc-tile-container
     class="dc-file-upload__files"
     noBackground
@@ -85,6 +85,17 @@
     itemWidth="20"
     [attr.aria-labelledby]="label() ? labelId : null"
   >
+    @for (item of uploaded(); track item) {
+      <dc-file-upload-item
+        class="dc-file-upload__uploaded"
+        action="dismiss"
+        [file]="item"
+        [status]="{ state: 'done' }"
+        [canRemove]="!disabled()"
+        (remove)="dismissUploaded(item)"
+      />
+    }
+
     @for (file of lists.value; track file) {
       <dc-file-upload-item
         [file]="file"

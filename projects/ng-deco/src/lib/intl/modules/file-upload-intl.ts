@@ -61,6 +61,12 @@ export interface DcFileUploadIntl {
    * @param fileName Name of the file to remove.
    */
   remove: (fileName: string) => string;
+  /**
+   * Formats the accessible name of an uploaded file's dismiss button.
+   *
+   * @param fileName Name of the file to dismiss from the uploaded list.
+   */
+  dismiss: (fileName: string) => string;
   /** Status text shown when the application marks a file upload as done. */
   uploaded: string;
   /** Rejection message for a file that does not match the accepted types. */
@@ -89,6 +95,12 @@ export interface DcFileUploadIntl {
    * @param fileName Name of the removed file.
    */
   fileRemoved: (fileName: string) => string;
+  /**
+   * Formats the live announcement after an uploaded file is dismissed from the uploaded list.
+   *
+   * @param fileName Name of the dismissed file.
+   */
+  fileDismissed: (fileName: string) => string;
   /**
    * Formats the live announcement for a file rejected by a selection or whose rejection reason
    * changed.
@@ -152,12 +164,14 @@ export const DC_FILE_UPLOAD_INTL = new InjectionToken('DC_FILE_UPLOAD_INTL', {
       maxFiles: () => '',
       maxFilesReached: '',
       remove: () => '',
+      dismiss: () => '',
       uploaded: '',
       rejectedAccept: '',
       rejectedMaxFileSize: () => '',
       rejectedMaxFiles: () => '',
       filesAdded: () => '',
       fileRemoved: () => '',
+      fileDismissed: () => '',
       fileRejected: () => '',
       fileExcluded: () => '',
       uploadSummary: () => '',

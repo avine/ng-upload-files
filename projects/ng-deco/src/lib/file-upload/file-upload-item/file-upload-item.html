@@ -43,9 +43,11 @@
     matIconButton
     type="button"
     class="dc-file-upload-item__action"
-    [attr.aria-label]="intl().remove(_file.name)"
+    [attr.aria-label]="
+      action() === 'dismiss' ? intl().dismiss(_file.name) : intl().remove(_file.name)
+    "
     (click)="remove.emit()"
   >
-    <mat-icon>close</mat-icon>
+    <mat-icon>{{ action() === 'dismiss' ? 'check' : 'close' }}</mat-icon>
   </button>
 }

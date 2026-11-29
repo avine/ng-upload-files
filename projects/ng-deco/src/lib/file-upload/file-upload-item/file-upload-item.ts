@@ -13,7 +13,7 @@ import { MatProgressBar } from '@angular/material/progress-bar';
 import { dcFileFormatSize } from '../../file';
 //import { DcIcon } from '../../icon';
 import { DC_FILE_UPLOAD_INTL } from '../../intl';
-import type { DcFileUploadStatus } from '../file-upload-types';
+import type { DcFileUploadItemAction, DcFileUploadStatus } from '../file-upload-types';
 
 /**
  * Displays a file's name, localized size and optional upload status with a configurable removal action.
@@ -41,6 +41,18 @@ import type { DcFileUploadStatus } from '../file-upload-types';
  *   [status]="{ state: 'done' }"
  *   canRemove
  *   (remove)="removeFile(file)"
+ * />
+ * ```
+ *
+ * @example
+ * Display an uploaded file the user dismisses once seen.
+ * ```html
+ * <dc-file-upload-item
+ *   [file]="file"
+ *   [status]="{ state: 'done' }"
+ *   action="dismiss"
+ *   canRemove
+ *   (remove)="dismissFile(file)"
  * />
  * ```
  *
@@ -78,6 +90,15 @@ export class DcFileUploadItem {
 
   /** Shows the removal button when true, independently of upload status; false by default. */
   canRemove = input(false, { transform: booleanAttribute });
+
+  /**
+   * Meaning of the removal button: `remove` (default) takes the file out of a selection, while
+   * `dismiss` hides an uploaded file once seen, with a check icon and a dismiss label.
+   * Both emit `remove`.
+   *
+   * @see {@link DcFileUploadItemAction}
+   */
+  action = input<DcFileUploadItemAction>('remove');
 
   /** Emits when the removal button is activated without changing file metadata or status. */
   remove = output<void>();
