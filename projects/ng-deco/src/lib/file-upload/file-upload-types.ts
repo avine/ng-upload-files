@@ -1,5 +1,7 @@
 import type { DcFileUpload } from './file-upload'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 import type { DcFileUploadItem } from './file-upload-item/file-upload-item'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
+import type { dcFileUploadValidator } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
+import type { dcFileUploadViolations } from './file-upload-violations'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
 /**
  * Describes the app-managed upload status displayed for a single file.
@@ -131,6 +133,34 @@ export interface DcFileUploadConstraints {
    * @see {@link DcFileUpload.maxLength}
    */
   readonly maxFiles?: number;
+}
+
+/**
+ * Lists the constraints a file list violates, as reported by `dcFileUploadViolations` and under
+ * the `dcFileUpload` key of the Reactive Forms validator.
+ *
+ * Only failed constraints are present: `accept` and `maxFileSize` hold the offending file
+ * instances (a file can appear in both), while `maxFiles` holds the configured maximum and the
+ * actual list length.
+ *
+ * @example
+ * ```ts
+ * import type { DcFileUploadViolations } from '@jcdfr/ng-deco/file-upload';
+ *
+ * const violations: DcFileUploadViolations | undefined = control.errors?.['dcFileUpload'];
+ * const tooLarge = violations?.maxFileSize?.map(({ name }) => name) ?? [];
+ * ```
+ *
+ * @see {@link dcFileUploadViolations}
+ * @see {@link dcFileUploadValidator}
+ */
+export interface DcFileUploadViolations {
+  /** Files not matching `accept`, in list order. */
+  readonly accept?: File[];
+  /** Files larger than `maxFileSize`, in list order. */
+  readonly maxFileSize?: File[];
+  /** Configured file-count limit and actual list length, when the list exceeds it. */
+  readonly maxFiles?: { readonly max: number; readonly actual: number };
 }
 
 /**

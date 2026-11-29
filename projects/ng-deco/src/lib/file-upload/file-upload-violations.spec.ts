@@ -1,3 +1,4 @@
+import type { DcFileUploadViolations } from './file-upload-types';
 import { dcFileUploadViolations } from './file-upload-violations';
 
 const file = (name: string, type = '', size = 10, lastModified = 1): File => {
@@ -23,6 +24,10 @@ describe('dcFileUploadViolations', () => {
       maxFileSize: [doc, doc],
       maxFiles: { max: 1, actual: 2 },
     });
+  });
+
+  it('returns the exported violations type', () => {
+    expectTypeOf(dcFileUploadViolations).returns.toEqualTypeOf<DcFileUploadViolations | null>();
   });
 
   it('treats maxFileSize as inclusive', () => {

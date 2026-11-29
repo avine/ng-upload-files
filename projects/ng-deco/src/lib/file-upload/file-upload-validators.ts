@@ -10,6 +10,7 @@ import {
   type SchemaPathRules,
 } from '@angular/forms/signals';
 import type { DcFileUploadConstraints } from './file-upload-types';
+import type { DcFileUploadViolations } from './file-upload-types'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 import { dcFileUploadViolations } from './file-upload-violations';
 
 /** A constraint value, either fixed or read from the field context (e.g. another field or a signal). */
@@ -136,7 +137,8 @@ export const dcValidateFileUpload = <
  * `multiple` or `maxLength` inputs; configure those validation rules separately.
  *
  * @param constraints Allowed file types and maximum size and count.
- * @returns A validator for file-array controls, with constraint details under `dcFileUpload`.
+ * @returns A validator for file-array controls, with constraint details under `dcFileUpload`
+ * (`DcFileUploadViolations`).
  *
  * @example
  * ```ts
@@ -154,6 +156,7 @@ export const dcValidateFileUpload = <
  * ```
  *
  * @see {@link DcFileUploadConstraints}
+ * @see {@link DcFileUploadViolations}
  * @see {@link dcFileUploadViolations}
  */
 export const dcFileUploadValidator = (constraints: DcFileUploadConstraints): ValidatorFn => {

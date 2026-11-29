@@ -1,6 +1,6 @@
 import { dcFileMatchesAccept } from '../file';
 import { _fitsMaxFileSize } from './_file-upload-utils';
-import type { DcFileUploadConstraints } from './file-upload-types';
+import type { DcFileUploadConstraints, DcFileUploadViolations } from './file-upload-types';
 import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
 /**
@@ -28,6 +28,7 @@ import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-
  * // { accept: [file] }
  * ```
  *
+ * @see {@link DcFileUploadViolations}
  * @see {@link DcFileUploadConstraints}
  * @see {@link dcFileMatchesAccept}
  * @see {@link dcValidateFileUpload}
@@ -36,7 +37,7 @@ import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-
 export const dcFileUploadViolations = (
   files: readonly File[] | null | undefined,
   constraints: DcFileUploadConstraints,
-): { accept?: File[]; maxFileSize?: File[]; maxFiles?: { max: number; actual: number } } | null => {
+): DcFileUploadViolations | null => {
   const list = files ?? [];
   const accept = list.filter((file) => !dcFileMatchesAccept(file, constraints.accept));
   const maxFileSize = list.filter((file) => !_fitsMaxFileSize(file, constraints.maxFileSize));

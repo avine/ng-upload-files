@@ -157,7 +157,14 @@ readonly wizardForm = form(this.model, (path) => {
 ```
 
 With Reactive Forms, `dcFileUploadValidator()` takes fixed constraints (including `maxFiles`):
-replace it (`setValidators()`) and call `updateValueAndValidity()` when they change.
+replace it (`setValidators()`) and call `updateValueAndValidity()` when they change. Its error
+details are typed `DcFileUploadViolations`, also returned by `dcFileUploadViolations()`:
+
+```ts
+import type { DcFileUploadViolations } from '@jcdfr/ng-deco/file-upload';
+
+const violations: DcFileUploadViolations | undefined = control.errors?.['dcFileUpload'];
+```
 
 ## Upload progress with HttpClient
 
