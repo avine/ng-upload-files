@@ -112,6 +112,14 @@ class LimitedReactiveFormsHost {
   readonly control = new FormControl<File[]>([], { nonNullable: true });
 }
 
+@Component({
+  imports: [DcFileUpload, ReactiveFormsModule],
+  template: `<dc-file-upload [formControl]="control" accept=".pdf" />`,
+})
+class AcceptReactiveFormsHost {
+  readonly control = new FormControl<File[]>([], { nonNullable: true });
+}
+
 describe('DcFileUpload', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -570,6 +578,22 @@ describe('DcFileUpload', () => {
       expect(names()).toEqual([]);
       expect(rejectionMeta()).toEqual([]);
       expect(errors()).toEqual([]);
+    });
+
+    it('clears the rejections when the app writes back the initial value instance', async () => {
+      const { fixture, host, zone, rejectionMeta } = await setup();
+      host.accept.set('.pdf');
+      await fixture.whenStable();
+      const initial = host.model().files;
+
+      // Only rejected files: the file list of the value doesn't change.
+      drop(zone, [file('a.txt')]);
+      await fixture.whenStable();
+      expect(rejectionMeta()).toHaveLength(1);
+
+      host.uploadForm.files().value.set(initial);
+      await fixture.whenStable();
+      expect(rejectionMeta()).toEqual([]);
     });
 
     describe('partition', () => {
@@ -1493,6 +1517,26 @@ describe('DcFileUpload', () => {
 
       control.reset([]);
       await fixture.whenStable();
+      expect(rejected()).toBe(0);
+    });
+
+    it('clears the rejections on a reset without argument, after rejected files only', async () => {
+      const fixture = TestBed.createComponent(AcceptReactiveFormsHost);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const { control } = fixture.componentInstance;
+      const rejected = () => el.querySelectorAll('dc-file-upload-item[rejected]').length;
+
+      drop(el.querySelector<HTMLElement>('.dc-file-upload__zone')!, [file('a.txt')]);
+      await fixture.whenStable();
+      expect(control.value).toEqual([]);
+      expect(rejected()).toBe(1);
+
+      // Restores the default value: the same `[]` instance as the initial value.
+      control.reset();
+      await fixture.whenStable();
+      expect(control.value).toEqual([]);
+      expect(control.pristine).toBe(true);
       expect(rejected()).toBe(0);
     });
 

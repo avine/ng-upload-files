@@ -113,7 +113,9 @@ Consequences:
 - Removing a value file lets the next valid candidate in automatically.
 - An **external write** (`reset`, `setValue`, model update) replaces the candidates with that value.
   If it violates the constraints, the component corrects it (duplicates and offending files are
-  moved out).
+  moved out). After a user change, the component always writes the value, even when it only
+  added rejections: a later write of a previous instance, such as `control.reset()` restoring the
+  default `[]`, is still seen and clears the rejections.
 - The `(rejected)` output only emits the files refused by a user selection (picker, drop, paste),
   not those moved out by a constraint change.
 

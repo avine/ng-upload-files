@@ -73,7 +73,9 @@ interface _Candidates {
  * - lowering `maxLength` moves the extra files to the rejections;
  * - removing a file lets the next valid rejected candidate in;
  * - an external value write (reset, `setValue`) replaces the candidates, and is corrected when
- *   it violates the constraints.
+ *   it violates the constraints;
+ * - a user change always writes the value, even one adding rejections only, so a later external
+ *   write of a previous instance (e.g. `control.reset()` restoring its default `[]`) is seen.
  *
  * Multiple mode (default) appends new selections to the candidates and ignores files already
  * listed. Single mode replaces the current file with the first valid incoming file, and keeps it
@@ -363,10 +365,16 @@ export class DcFileUpload implements FormValueControl<File[]> {
   private announcedCandidates?: _Candidates;
 
   constructor() {
-    // Write-back: the value always mirrors the partition.
+    // Write-back: the value always mirrors the partition. After a user change, the component also
+    // takes ownership of the value instance, even when the file list is unchanged (e.g. only
+    // rejected files were added): a later external write of the previous instance (e.g. a
+    // Reactive Forms `reset()` restoring its default `[]`) is then a real change of the model,
+    // which replaces the candidates and clears the rejections.
     effect(() => {
       const next = this.partition().value;
-      if (!_sameFileList(next, this.value())) {
+      const value = this.value();
+      const owned = value === this.selfWrittenValue;
+      if (!_sameFileList(next, value) || (!owned && !this.candidates().external)) {
         untracked(() => this.selfSetValue(next));
       }
     });
