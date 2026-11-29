@@ -63,11 +63,15 @@
   </div>
 
   @if (!readonly()) {
+    <!-- The field control: described like the native input it replaces. While the field is enabled
+         but full, it stays focusable (`aria-disabled`) so its description remains reachable. -->
     <button
       type="button"
       matButton="outlined"
+      [attr.aria-describedby]="describedBy()"
       [attr.aria-invalid]="showErrors() || null"
       [disabled]="!canAddFiles()"
+      [disabledInteractive]="!disabled()"
       (click)="showPicker()"
     >
       <mat-icon>folder_open</mat-icon>

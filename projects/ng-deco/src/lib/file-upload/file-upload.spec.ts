@@ -33,6 +33,10 @@ const textWithoutIcons = (element: Element | null | undefined): string | undefin
   return clone.textContent?.trim();
 };
 
+/** Whether a button is unavailable: natively disabled, or focusable with `aria-disabled`. */
+const isUnavailable = (button: HTMLButtonElement): boolean =>
+  button.disabled || button.getAttribute('aria-disabled') === 'true';
+
 function drop(target: HTMLElement, files: File[]): void {
   const event = new Event('drop', { bubbles: true, cancelable: true });
   Object.defineProperty(event, 'dataTransfer', { value: { types: ['Files'], files } });
@@ -218,7 +222,7 @@ describe('DcFileUpload', () => {
         const rejected = vi.spyOn(upload.rejected, 'emit');
         const touch = vi.spyOn(upload.touch, 'emit');
 
-        expect(browse.disabled).toBe(true);
+        expect(isUnavailable(browse)).toBe(true);
         expect(input.disabled).toBe(true);
         expect(fileDrop.disabled()).toBe(true);
         expect(hints()).toEqual(['File limit reached']);
@@ -249,7 +253,7 @@ describe('DcFileUpload', () => {
       host.maxLength.set(-2);
       await fixture.whenStable();
 
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(input.disabled).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
@@ -282,7 +286,7 @@ describe('DcFileUpload', () => {
       expect(host.model().files).toEqual([a, b, c, d, e]);
       expect(host.rejections()).toEqual([]);
       expect(host.uploadForm.files().invalid()).toBe(false);
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
       expect(hints()).toEqual([]);
@@ -303,7 +307,7 @@ describe('DcFileUpload', () => {
         const rejected = vi.spyOn(upload.rejected, 'emit');
         const touch = vi.spyOn(upload.touch, 'emit');
 
-        expect(browse.disabled).toBe(true);
+        expect(isUnavailable(browse)).toBe(true);
         expect(input.disabled).toBe(true);
         expect(fileDrop.disabled()).toBe(true);
         expect(hints()).toEqual(['File limit reached']);
@@ -340,7 +344,7 @@ describe('DcFileUpload', () => {
         drop(zone, [a]);
         await fixture.whenStable();
 
-        expect(browse.disabled).toBe(false);
+        expect(isUnavailable(browse)).toBe(false);
         expect(input.disabled).toBe(false);
         expect(input.multiple).toBe(false);
         expect(fileDrop.disabled()).toBe(false);
@@ -360,7 +364,7 @@ describe('DcFileUpload', () => {
         await fixture.whenStable();
         expect(host.model().files).toEqual([d]);
         expect(host.rejections()).toEqual([]);
-        expect(browse.disabled).toBe(false);
+        expect(isUnavailable(browse)).toBe(false);
         expect(fileDrop.disabled()).toBe(false);
       },
     );
@@ -394,7 +398,7 @@ describe('DcFileUpload', () => {
         });
         await fixture.whenStable();
 
-        expect(browse.disabled).toBe(true);
+        expect(isUnavailable(browse)).toBe(true);
         await document.fonts.ready;
         expect((await axe.run(el)).violations).toEqual([]);
       },
@@ -407,7 +411,7 @@ describe('DcFileUpload', () => {
       expect(hints()).toEqual(['2 files max']);
       drop(zone, [a, b]);
       await fixture.whenStable();
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
 
       host.maxLength.set(1);
@@ -415,7 +419,7 @@ describe('DcFileUpload', () => {
       expect(host.model().files).toEqual([a]);
       expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 1 file reached')]);
       expect(host.uploadForm.files().invalid()).toBe(false);
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
 
@@ -423,7 +427,7 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
       expect(host.model().files).toEqual([a, b]);
       expect(rejectionMeta()).toEqual([]);
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
       expect(hints()).toEqual(['3 files max']);
@@ -431,12 +435,12 @@ describe('DcFileUpload', () => {
       paste(zone, [c]);
       await fixture.whenStable();
       expect(host.model().files).toEqual([a, b, c]);
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
 
       host.maxLength.set(undefined);
       await fixture.whenStable();
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
       expect(hints()).toEqual([]);
@@ -444,7 +448,7 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
       expect(host.model().files).toEqual([a, b, c, d]);
       expect(host.rejections()).toEqual([]);
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
     });
 
     it('updates the full state when switching between multiple and single mode', async () => {
@@ -453,11 +457,11 @@ describe('DcFileUpload', () => {
       const [a, b, c] = [file('a.txt'), file('b.txt'), file('c.txt')];
       host.model.set({ files: [a] });
       await fixture.whenStable();
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
 
       host.multiple.set(false);
       await fixture.whenStable();
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
       expect(hints()).toEqual([]);
@@ -481,7 +485,7 @@ describe('DcFileUpload', () => {
       await fixture.whenStable();
       expect(host.model().files).toEqual([]);
       expect(rejectionMeta()).toHaveLength(2);
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       expect(hints()).toEqual(['File limit reached']);
     });
@@ -559,6 +563,27 @@ describe('DcFileUpload', () => {
       expect(host.model().files).toHaveLength(1);
       expect(host.model().files[0]).toBe(a);
       expect(el.querySelector('.dc-file-upload-item.dc-status--success')).not.toBeNull();
+    });
+
+    it('keeps the browse button focusable and described when the limit is reached', async () => {
+      const { fixture, host, zone, browse, input, hints } = await setup();
+      host.maxLength.set(1);
+      await fixture.whenStable();
+      drop(zone, [file('a.txt')]);
+      await fixture.whenStable();
+
+      expect(browse.disabled).toBe(false);
+      expect(browse.getAttribute('aria-disabled')).toBe('true');
+      const hintId = zone.querySelector('.dc-file-upload__constraint-hint')!.id;
+      expect(browse.getAttribute('aria-describedby')!.split(' ')).toContain(hintId);
+      expect(hints()).toContain('File limit reached');
+
+      browse.focus();
+      expect(document.activeElement).toBe(browse);
+      const click = vi.spyOn(input, 'click');
+      browse.click();
+      expect(click).not.toHaveBeenCalled();
+      expect(input.disabled).toBe(true);
     });
 
     it('is neither invalid nor showing rejections once reset after a successful upload', async () => {
@@ -749,7 +774,7 @@ describe('DcFileUpload', () => {
       const { fixture, host, el, zone, browse, input, fileDrop, names, hints } = await setup();
       drop(zone, [file('a.txt'), file('b.txt')]);
       await fixture.whenStable();
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(input.disabled).toBe(true);
       expect(fileDrop.disabled()).toBe(true);
       const focus = vi.spyOn(zone, 'focus');
@@ -762,7 +787,7 @@ describe('DcFileUpload', () => {
 
       expect(names()).toEqual(['b.txt']);
       expect(host.model().files.map((f) => f.name)).toEqual(['b.txt']);
-      expect(browse.disabled).toBe(false);
+      expect(isUnavailable(browse)).toBe(false);
       expect(input.disabled).toBe(false);
       expect(fileDrop.disabled()).toBe(false);
       expect(hints()).toEqual(['2 files max']);
@@ -786,7 +811,7 @@ describe('DcFileUpload', () => {
         const remove = el.querySelector<HTMLButtonElement>(
           '.dc-file-upload-item__action[aria-label^="Remove"]',
         )!;
-        expect(browse.disabled).toBe(true);
+        expect(isUnavailable(browse)).toBe(true);
 
         remove.click();
         expect(focus).not.toHaveBeenCalled();
@@ -794,7 +819,7 @@ describe('DcFileUpload', () => {
 
         expect(names()).toEqual([]);
         expect(host.uploadForm.files().touched()).toBe(false);
-        expect(browse.disabled).toBe(true);
+        expect(isUnavailable(browse)).toBe(true);
         expect(input.disabled).toBe(true);
         expect(fileDrop.disabled()).toBe(true);
         expect(hints()).toEqual(['File limit reached']);
@@ -818,7 +843,7 @@ describe('DcFileUpload', () => {
       // b.txt takes the free slot: the limit is still reached.
       expect(names()).toEqual(['b.txt']);
       expect(host.model().files.map((f) => f.name)).toEqual(['b.txt']);
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(focus).toHaveBeenCalledOnce();
       expect(document.activeElement).toBe(zone);
 
@@ -844,7 +869,7 @@ describe('DcFileUpload', () => {
 
       expect(host.model().files).toEqual([]);
       expect(rejectionMeta()).toHaveLength(1);
-      expect(browse.disabled).toBe(true);
+      expect(isUnavailable(browse)).toBe(true);
       expect(document.activeElement).toBe(zone);
     });
 
@@ -1324,6 +1349,25 @@ describe('DcFileUpload', () => {
     });
   });
 
+  describe('browse button description', () => {
+    it('is described like the zone, including visible errors', async () => {
+      const fixture = TestBed.createComponent(DcFileUpload);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const zone = el.querySelector<HTMLElement>('.dc-file-upload__zone')!;
+      const browse = zone.querySelector<HTMLButtonElement>('button')!;
+      const errorId = el.querySelector<HTMLElement>('.dc-file-upload__errors')!.id;
+      expect(browse.getAttribute('aria-describedby')).toBe(zone.getAttribute('aria-describedby'));
+
+      fixture.componentRef.setInput('invalid', true);
+      fixture.componentRef.setInput('touched', true);
+      fixture.componentRef.setInput('errors', [{ kind: 'required', message: 'Add a file' }]);
+      await fixture.whenStable();
+      expect(browse.getAttribute('aria-describedby')!.split(' ')).toContain(errorId);
+      expect(browse.getAttribute('aria-describedby')).toBe(zone.getAttribute('aria-describedby'));
+    });
+  });
+
   describe('uploaded list', () => {
     const uploadedFile = (name: string): DcFileUploadFileInfo => ({ name, size: 7 });
 
@@ -1492,6 +1536,10 @@ describe('DcFileUpload', () => {
       host.isDisabled.set(true);
       await fixture.whenStable();
       expect(dismissButtons()).toEqual([]);
+      // A disabled field is natively disabled, out of the tab order, unlike a full one.
+      const browse = el.querySelector<HTMLButtonElement>('.dc-file-upload__zone button')!;
+      expect(browse.disabled).toBe(true);
+      expect(browse.hasAttribute('aria-disabled')).toBe(false);
     });
 
     it('does not announce uploaded files written by the app', async () => {

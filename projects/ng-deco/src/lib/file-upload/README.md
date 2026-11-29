@@ -120,8 +120,9 @@ Consequences:
   not those moved out by a constraint change.
 
 When the limit is reached, browse, drop and paste are blocked, the drop hint is hidden and the
-constraint hint shows "File limit reached". Files remain removable unless the field is disabled or
-readonly.
+constraint hint shows "File limit reached". The browse button stays focusable (`aria-disabled`)
+so keyboard users still reach it and hear that hint; it is only natively disabled, out of the tab
+order, when the field is disabled. Files remain removable unless the field is disabled or readonly.
 
 ### Validators
 
@@ -247,6 +248,9 @@ With Reactive Forms, bind `[maxLength]` directly (add `Validators.maxLength()` t
   field control (browse button, selected or rejected file). Leaving from the zone or from the
   uploaded list doesn't: dismissing uploaded files after a successful upload never brings back
   a `required` error.
+- **Description**: the browse button, which stands for the hidden native input, is described by
+  the constraint hints and, once displayed, the form errors, like the zone. Focusing it announces
+  them, and not only when the error first appears in the live region.
 - Form errors are displayed once the field is touched (errors without `message` are skipped).
 
 ## Styling
