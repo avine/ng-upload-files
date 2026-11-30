@@ -49,8 +49,9 @@ export const _partitionFiles = (
  * Incoming files identical to the current file (see `_isSameFile`) are replaced by its instance,
  * so selecting it again keeps its upload status. When at least one incoming file matches `accept`
  * and `maxFileSize`, the candidates are the incoming files only: the current file is replaced.
- * Otherwise the current file follows the incoming files, so it stays in the value while the
- * incoming files are rejected.
+ * Otherwise the incoming files follow the current file, in selection order: the current file
+ * keeps its slot while the incoming files are rejected, even if a later constraint change makes
+ * them valid.
  *
  * @param current Current value: at most one file in single mode.
  * @param incoming Selected, dropped or pasted files in selection order.
@@ -66,5 +67,5 @@ export const _replaceCandidates = (
     incoming.map((file) => current.find((other) => _isSameFile(other, file)) ?? file),
   );
   const replaces = files.some((file) => !_fileConstraintViolation(file, constraints));
-  return replaces ? files : _uniqueFiles([...files, ...current]);
+  return replaces ? files : _uniqueFiles([...current, ...files]);
 };

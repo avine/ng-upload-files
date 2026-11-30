@@ -531,6 +531,24 @@ describe('DcFileUpload', () => {
       expect(rejectionMeta()).toEqual([expect.stringContaining('File format not accepted')]);
     });
 
+    it('keeps the current file in single mode when a constraint change lets a rejected file fit', async () => {
+      const { fixture, host, zone, names, rejectionMeta } = await setup();
+      host.multiple.set(false);
+      host.accept.set('.pdf');
+      await fixture.whenStable();
+      drop(zone, [file('a.pdf', 'application/pdf')]);
+      await fixture.whenStable();
+      drop(zone, [file('b.txt')]);
+      await fixture.whenStable();
+      expect(names()).toEqual(['a.pdf', 'b.txt']);
+
+      host.accept.set('');
+      await fixture.whenStable();
+      expect(host.model().files.map(({ name }) => name)).toEqual(['a.pdf']);
+      expect(names()).toEqual(['a.pdf', 'b.txt']);
+      expect(rejectionMeta()).toEqual([expect.stringContaining('Limit of 1 file reached')]);
+    });
+
     it('replaces the current file and previous rejections in single mode', async () => {
       const { fixture, host, zone, rejectionMeta } = await setup();
       host.multiple.set(false);

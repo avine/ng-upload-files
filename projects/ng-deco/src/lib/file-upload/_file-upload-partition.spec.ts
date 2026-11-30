@@ -83,10 +83,14 @@ describe('_replaceCandidates', () => {
     expect(_replaceCandidates([a], [b, c], {})).toEqual([b, c]);
   });
 
-  it('keeps the current file after the incoming files when none is valid', () => {
+  it('keeps the current file before the incoming files when none is valid', () => {
     const a = file('a.png', 'image/png');
     const b = file('b.txt', 'text/plain');
-    expect(_replaceCandidates([a], [b], { accept: 'image/*' })).toEqual([b, a]);
+    const result = _replaceCandidates([a], [b], { accept: 'image/*' });
+    // `toEqual` considers any two `File` instances equal: compare instances one by one.
+    expect(result).toHaveLength(2);
+    expect(result[0]).toBe(a);
+    expect(result[1]).toBe(b);
   });
 
   it('keeps the current instance when the same file is selected again', () => {
