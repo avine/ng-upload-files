@@ -1392,6 +1392,8 @@ describe('DcFileUpload', () => {
       const description = el.querySelector<HTMLElement>(`#${requiredId}`)!;
       expect(description.textContent?.trim()).toBe('Required');
       expect(description.classList).toContain('cdk-visually-hidden');
+      // Right after the label in reading order, but outside it, so out of the accessible name.
+      expect(description.previousElementSibling?.classList).toContain('dc-file-upload__label');
       const browse = el.querySelector<HTMLButtonElement>('.dc-file-upload__zone button')!;
       expect(browse.getAttribute('aria-describedby')).toBe(`${requiredId} ${hintId}`);
 

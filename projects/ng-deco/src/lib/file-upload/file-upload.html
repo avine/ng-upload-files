@@ -9,6 +9,13 @@
   </div>
 }
 
+<!-- The visible marker is `aria-hidden`: requiredness is conveyed by this text, which starts the
+     description of the zone and browse button, and follows the label in reading order. It is
+     outside the label element, so that it stays out of the accessible name. -->
+@if (required()) {
+  <span class="cdk-visually-hidden" [id]="requiredId">{{ intl().required }}</span>
+}
+
 <div
   #zone
   class="dc-file-upload__zone"
@@ -50,11 +57,6 @@
       <div class="dc-file-upload__main-hint dc-file-upload__main-hint--mobile">
         {{ intl().filesSelectionHint }}
       </div>
-    }
-
-    <!-- The visible marker is `aria-hidden`: requiredness is conveyed by the description. -->
-    @if (required()) {
-      <span class="cdk-visually-hidden" [id]="requiredId">{{ intl().required }}</span>
     }
 
     <div class="dc-file-upload__constraint-hint" [id]="hintId">
