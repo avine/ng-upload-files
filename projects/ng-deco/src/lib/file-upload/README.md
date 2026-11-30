@@ -23,8 +23,12 @@ separate list.
    (WCAG 4.1.3) with its own mechanism (`LiveAnnouncer`, snack bar…): the component doesn't announce
    external value writes. The `uploadSummary` formatter of `DC_FILE_UPLOAD_INTL` provides the
    translated message, e.g. "2 files uploaded, 1 failed".
-4. Once the field is empty, the app resets it so it is neither touched nor invalid, which also
-   clears the rejections: `form.files().reset([])` (Signal Forms), `control.reset([])` (Reactive Forms).
+4. Once every file is uploaded, the app empties and resets the field, so it is neither touched nor
+   invalid, which also clears the rejections:
+   - Signal Forms: `form.files().reset([])`. The `[]` argument is required: `reset()` without
+     argument only resets the touched and dirty states, and keeps the uploaded files in the field.
+   - Reactive Forms: `control.reset()`, which restores the default value (`[]` for a nonnullable
+     control, `null` for a nullable one, treated as an empty list).
 
 > **Usage contract**: the app locks the field while uploading and empties it after success.
 > The component does not protect files being uploaded or uploaded by itself: `fileStatusMap` is

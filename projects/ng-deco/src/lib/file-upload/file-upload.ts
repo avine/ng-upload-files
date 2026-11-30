@@ -58,9 +58,10 @@ interface _Candidates {
  *
  * The field holds the files waiting to be sent, like a native `<input type="file">`: it can't be
  * prefilled with server-side files. Usage contract: the app makes the field `readonly` while
- * uploading, moves uploaded files out of the field, keeps the failed ones for a retry, and
- * resets the field once empty (e.g. `form.files().reset([])`). The component does not protect
- * files being uploaded or uploaded by itself.
+ * uploading, moves uploaded files out of the field, keeps the failed ones for a retry, and once
+ * every file is uploaded, empties and resets the field (`form.files().reset([])` with Signal
+ * Forms, whose `reset()` without argument keeps the value; `control.reset()` with Reactive
+ * Forms). The component does not protect files being uploaded or uploaded by itself.
  *
  * Uploaded files can be shown in the component through the two-way `uploaded` list, displayed
  * before the value. It is not part of the value: the app appends the files uploaded by each
