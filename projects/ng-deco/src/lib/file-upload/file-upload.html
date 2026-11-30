@@ -75,7 +75,6 @@
       type="button"
       matButton="outlined"
       [attr.aria-describedby]="describedBy()"
-      [attr.aria-invalid]="showErrors() || null"
       [disabled]="!canAddFiles()"
       [disabledInteractive]="!disabled()"
       (click)="showPicker()"
