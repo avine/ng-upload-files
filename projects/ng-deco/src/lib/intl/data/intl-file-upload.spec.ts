@@ -22,3 +22,19 @@ describe('fileUpload.uploadSummary', () => {
     expect(DC_INTL_CONFIG_FR.fileUpload.uploadSummary(uploaded, failed)).toBe(text);
   });
 });
+
+describe('fileUpload selection hints', () => {
+  it('words the hints for one or several files in French', () => {
+    const { dropHint, dropActiveHint, filesSelectionHint } = DC_INTL_CONFIG_FR.fileUpload;
+    expect([dropHint(true), dropActiveHint(true), filesSelectionHint(true)]).toEqual([
+      'Glissez-déposez les fichiers ici',
+      'Déposez les fichiers pour les ajouter',
+      'Importer des fichiers',
+    ]);
+    expect([dropHint(false), dropActiveHint(false), filesSelectionHint(false)]).toEqual([
+      'Glissez-déposez un fichier ici',
+      "Déposez le fichier pour l'ajouter",
+      'Importer un fichier',
+    ]);
+  });
+});

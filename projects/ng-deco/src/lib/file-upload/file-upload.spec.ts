@@ -1195,6 +1195,40 @@ describe('DcFileUpload', () => {
       });
     });
 
+    it.each([
+      {
+        multiple: true,
+        drop: 'Drag and drop files here',
+        active: 'Drop files to add them',
+        touch: 'Import files',
+      },
+      {
+        multiple: false,
+        drop: 'Drag and drop a file here',
+        active: 'Drop the file to add it',
+        touch: 'Import a file',
+      },
+    ])(
+      'words the selection hints for multiple=$multiple',
+      async ({ multiple, drop, active, touch }) => {
+        const { fixture, el, zone } = await setup();
+        fixture.componentRef.setInput('multiple', multiple);
+        await fixture.whenStable();
+        const hint = (modifier: string) =>
+          el.querySelector(`.dc-file-upload__main-hint--${modifier}`)?.textContent?.trim();
+        expect(hint('desktop')).toBe(drop);
+        expect(hint('mobile')).toBe(touch);
+
+        const dragEnter = new Event('dragenter', { bubbles: true, cancelable: true });
+        Object.defineProperty(dragEnter, 'dataTransfer', {
+          value: { types: ['Files'], files: [] },
+        });
+        zone.dispatchEvent(dragEnter);
+        await fixture.whenStable();
+        expect(hint('desktop')).toBe(active);
+      },
+    );
+
     const selections = [
       {
         name: 'drop',

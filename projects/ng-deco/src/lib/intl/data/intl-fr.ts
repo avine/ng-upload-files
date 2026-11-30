@@ -64,9 +64,11 @@ export const DC_INTL_CONFIG_FR: DcIntlConfig = {
 
   fileUpload: {
     browse: 'Parcourir',
-    dropHint: 'Glissez-déposez les fichiers ici',
-    dropActiveHint: 'Déposez les fichiers pour les ajouter',
-    filesSelectionHint: 'Importer des fichiers',
+    dropHint: (multiple) =>
+      multiple ? 'Glissez-déposez les fichiers ici' : 'Glissez-déposez un fichier ici',
+    dropActiveHint: (multiple) =>
+      multiple ? 'Déposez les fichiers pour les ajouter' : "Déposez le fichier pour l'ajouter",
+    filesSelectionHint: (multiple) => (multiple ? 'Importer des fichiers' : 'Importer un fichier'),
     filesSelectedHint: (count) =>
       count === 0
         ? 'Aucun fichier sélectionné'

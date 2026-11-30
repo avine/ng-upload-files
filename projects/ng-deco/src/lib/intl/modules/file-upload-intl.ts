@@ -24,11 +24,24 @@ import type { provideDcIntl } from '../intl-provider'; // eslint-disable-line @t
 export interface DcFileUploadIntl {
   /** Visible label of the button that opens the native file picker. */
   browse: string;
-  /** Drop-zone hint shown when no drag is active. */
-  dropHint: string;
-  /** Drop-zone hint shown while files are dragged over the zone. */
-  dropActiveHint: string;
-  filesSelectionHint: string;
+  /**
+   * Formats the drop-zone hint shown when no drag is active, on devices with a fine pointer.
+   *
+   * @param multiple Whether several files can be selected, or a single one.
+   */
+  dropHint: (multiple: boolean) => string;
+  /**
+   * Formats the drop-zone hint shown while files are dragged over the zone.
+   *
+   * @param multiple Whether several files can be selected, or a single one.
+   */
+  dropActiveHint: (multiple: boolean) => string;
+  /**
+   * Formats the selection hint replacing the drop hint on touch devices, without drag and drop.
+   *
+   * @param multiple Whether several files can be selected, or a single one.
+   */
+  filesSelectionHint: (multiple: boolean) => string;
   /**
    * Formats the selected-file count displayed in readonly mode.
    *
@@ -160,9 +173,9 @@ export const DC_FILE_UPLOAD_INTL = new InjectionToken('DC_FILE_UPLOAD_INTL', {
   factory: () =>
     signal<DcFileUploadIntl>({
       browse: '',
-      dropHint: '',
-      dropActiveHint: '',
-      filesSelectionHint: '',
+      dropHint: () => '',
+      dropActiveHint: () => '',
+      filesSelectionHint: () => '',
       filesSelectedHint: () => '',
       required: '',
       acceptedTypes: () => '',

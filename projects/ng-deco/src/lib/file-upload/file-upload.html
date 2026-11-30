@@ -52,10 +52,12 @@
       </div>
     } @else if (!maxFilesReached()) {
       <div class="dc-file-upload__main-hint dc-file-upload__main-hint--desktop">
-        {{ fileDrop()?.dragging() ? intl().dropActiveHint : intl().dropHint }}
+        {{
+          fileDrop()?.dragging() ? intl().dropActiveHint(multiple()) : intl().dropHint(multiple())
+        }}
       </div>
       <div class="dc-file-upload__main-hint dc-file-upload__main-hint--mobile">
-        {{ intl().filesSelectionHint }}
+        {{ intl().filesSelectionHint(multiple()) }}
       </div>
     }
 
