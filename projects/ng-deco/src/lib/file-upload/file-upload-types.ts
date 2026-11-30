@@ -188,7 +188,7 @@ export interface DcFileUploadFileInfo {
 }
 
 /**
- * Identifies the meaning of a file item's action button.
+ * Identifies the meaning of a file item's action button; a file item without action has no button.
  *
  * `remove` takes the file out of a selection (close icon, remove label); `dismiss` hides an
  * uploaded file once seen (check icon, dismiss label).

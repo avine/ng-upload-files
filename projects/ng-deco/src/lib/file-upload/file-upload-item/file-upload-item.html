@@ -38,16 +38,16 @@
   </div>
 </div>
 
-@if (canRemove()) {
+@if (action(); as _action) {
   <button
     matIconButton
     type="button"
     class="dc-file-upload-item__action"
     [attr.aria-label]="
-      action() === 'dismiss' ? intl().dismiss(_file.name) : intl().remove(_file.name)
+      _action === 'dismiss' ? intl().dismiss(_file.name) : intl().remove(_file.name)
     "
-    (click)="remove.emit()"
+    (click)="actionClick.emit()"
   >
-    <mat-icon>{{ action() === 'dismiss' ? 'check' : 'close' }}</mat-icon>
+    <mat-icon>{{ _action === 'dismiss' ? 'check' : 'close' }}</mat-icon>
   </button>
 }

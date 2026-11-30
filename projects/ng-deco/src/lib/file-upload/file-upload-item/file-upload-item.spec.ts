@@ -21,30 +21,34 @@ describe('DcFileUploadItem', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows the remove button only when allowed and emits on click', async () => {
+  it('shows the action button only when an action is set and emits on click', async () => {
     const host: HTMLElement = fixture.nativeElement;
-    const remove = () => host.querySelector<HTMLButtonElement>('.dc-file-upload-item__action');
-    expect(remove()).toBeNull();
+    const button = () => host.querySelector<HTMLButtonElement>('.dc-file-upload-item__action');
+    expect(button()).toBeNull();
 
     let emitted = 0;
-    component.remove.subscribe(() => emitted++);
-    fixture.componentRef.setInput('canRemove', true);
+    component.actionClick.subscribe(() => emitted++);
+    fixture.componentRef.setInput('action', 'remove');
     await fixture.whenStable();
-    remove()!.click();
+    button()!.click();
     expect(emitted).toBe(1);
+
+    fixture.componentRef.setInput('action', undefined);
+    await fixture.whenStable();
+    expect(button()).toBeNull();
   });
 
-  it('labels the button as remove by default and as dismiss with the dismiss action', async () => {
+  it('labels the button according to the remove or dismiss action', async () => {
     TestBed.inject(DC_FILE_UPLOAD_INTL).set(DC_INTL_CONFIG_EN.fileUpload);
     const host: HTMLElement = fixture.nativeElement;
     const action = () => host.querySelector<HTMLButtonElement>('.dc-file-upload-item__action')!;
-    fixture.componentRef.setInput('canRemove', true);
+    fixture.componentRef.setInput('action', 'remove');
     await fixture.whenStable();
     expect(action().getAttribute('aria-label')).toBe('Remove test.txt');
     expect(action().textContent?.trim()).toBe('close');
 
     let emitted = 0;
-    component.remove.subscribe(() => emitted++);
+    component.actionClick.subscribe(() => emitted++);
     fixture.componentRef.setInput('action', 'dismiss');
     await fixture.whenStable();
     expect(action().getAttribute('aria-label')).toBe('Dismiss test.txt');

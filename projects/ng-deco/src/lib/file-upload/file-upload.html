@@ -99,11 +99,10 @@
       <dc-file-upload-item
         role="listitem"
         class="dc-file-upload__uploaded"
-        action="dismiss"
+        [action]="disabled() ? undefined : 'dismiss'"
         [file]="item"
         [status]="{ state: 'done' }"
-        [canRemove]="!disabled()"
-        (remove)="dismissUploaded(item)"
+        (actionClick)="dismissUploaded(item)"
       />
     }
 
@@ -112,8 +111,8 @@
         role="listitem"
         [file]="file"
         [status]="statusOf(file)"
-        [canRemove]="interactive()"
-        (remove)="removeFile(file)"
+        [action]="interactive() ? 'remove' : undefined"
+        (actionClick)="removeFile(file)"
       />
     }
 
@@ -123,8 +122,8 @@
         rejected
         [file]="rejection.file"
         [status]="{ state: 'error', message: rejectionError(rejection.reason) }"
-        [canRemove]="interactive()"
-        (remove)="removeRejection(rejection)"
+        [action]="interactive() ? 'remove' : undefined"
+        (actionClick)="removeRejection(rejection)"
       />
     }
   </dc-tile-container>

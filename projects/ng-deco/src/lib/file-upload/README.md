@@ -38,7 +38,7 @@ or listen to `(valueChange)`.
 | Export                                         | Kind                       | Role                                                                                          |
 | ---------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
 | `DcFileUpload`                                 | component `dc-file-upload` | `FormValueControl<File[]>`: Signal Forms (`[formField]`) and Reactive Forms (`[formControl]`) |
-| `DcFileUploadItem`                             | component                  | A file's name, size and status, with an optional remove button                                |
+| `DcFileUploadItem`                             | component                  | A file's name, size and status, with an optional remove or dismiss button (`action`)          |
 | `dcValidateFileUploadRequired`                 | Signal Forms rule          | Required marker and `required` error for an empty list (`[]`)                                 |
 | `dcValidateFileUpload`                         | Signal Forms rule          | Optional: field invalid while a file doesn't match `accept` / `maxFileSize` (`dcFileUpload`)  |
 | `dcFileUploadValidator`                        | Reactive Forms validator   | Same, plus `maxFiles`, with fixed constraints (`dcFileUpload` error key)                      |
