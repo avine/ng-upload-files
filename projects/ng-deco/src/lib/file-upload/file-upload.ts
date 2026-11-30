@@ -37,6 +37,12 @@ import type {
 } from './file-upload-types';
 import type { dcFileUploadValidator, dcValidateFileUpload } from './file-upload-validators'; // eslint-disable-line @typescript-eslint/no-unused-vars -- Used only by JSDoc links.
 
+/**
+ * The value as a list. Reactive Forms can write `null` despite the `File[]` type, e.g. when
+ * resetting a nullable control: it means no file.
+ */
+const _fileList = (value: readonly File[] | null | undefined): readonly File[] => value ?? [];
+
 /** Files chosen by the user, and whether they were reset from an external value write. */
 interface _Candidates {
   readonly files: readonly File[];
@@ -133,7 +139,8 @@ export class DcFileUpload implements FormValueControl<File[]> {
   /**
    * Selected files, initially empty; supports two-way binding through `[(value)]`.
    * Always holds the candidates matching the current constraints: an external value violating
-   * them is corrected.
+   * them is corrected. A `null` value, e.g. written by the reset of a nullable Reactive Forms
+   * control, is treated as an empty list and kept as is.
    */
   value = model<File[]>([]);
 
@@ -281,7 +288,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
     const next = this.partition().value;
     const value = this.value();
     const owned = value === this.selfWrittenValue;
-    if (!_sameFileList(next, value) || (!owned && !this.candidates().external)) {
+    if (!_sameFileList(next, _fileList(value)) || (!owned && !this.candidates().external)) {
       untracked(() => this.selfSetValue(next));
     }
   }
@@ -295,7 +302,7 @@ export class DcFileUpload implements FormValueControl<File[]> {
     computation: (value, previous) =>
       previous && value === this.selfWrittenValue
         ? previous.value
-        : { files: _uniqueFiles(value), external: true },
+        : { files: _uniqueFiles(_fileList(value)), external: true },
   });
 
   private effectiveMaxFiles = computed(() => {

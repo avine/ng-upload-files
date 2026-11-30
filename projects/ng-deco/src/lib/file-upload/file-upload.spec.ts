@@ -124,6 +124,14 @@ class AcceptReactiveFormsHost {
   readonly control = new FormControl<File[]>([], { nonNullable: true });
 }
 
+@Component({
+  imports: [DcFileUpload, ReactiveFormsModule],
+  template: `<dc-file-upload [formControl]="control" accept=".pdf" />`,
+})
+class NullableReactiveFormsHost {
+  readonly control = new FormControl<File[] | null>([]);
+}
+
 describe('DcFileUpload', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -1700,6 +1708,33 @@ describe('DcFileUpload', () => {
       control.reset([]);
       await fixture.whenStable();
       expect(rejected()).toBe(0);
+    });
+
+    it('treats null as an empty list, e.g. on the reset of a nullable control', async () => {
+      const fixture = TestBed.createComponent(NullableReactiveFormsHost);
+      await fixture.whenStable();
+      const el: HTMLElement = fixture.nativeElement;
+      const { control } = fixture.componentInstance;
+      const zone = el.querySelector<HTMLElement>('.dc-file-upload__zone')!;
+      const names = () =>
+        Array.from(el.querySelectorAll('.dc-file-upload-item__name')).map((name) =>
+          name.textContent?.trim(),
+        );
+
+      drop(zone, [file('a.pdf', 'application/pdf'), file('b.txt')]);
+      await fixture.whenStable();
+      expect(names()).toEqual(['a.pdf', 'b.txt']);
+
+      // Restores the default value of a nullable control: `null`.
+      control.reset();
+      await fixture.whenStable();
+      expect(control.value).toBeNull();
+      expect(control.pristine).toBe(true);
+      expect(names()).toEqual([]);
+
+      drop(zone, [file('c.pdf', 'application/pdf')]);
+      await fixture.whenStable();
+      expect(control.value?.map(({ name }) => name)).toEqual(['c.pdf']);
     });
 
     it('clears the rejections on a reset without argument, after rejected files only', async () => {
